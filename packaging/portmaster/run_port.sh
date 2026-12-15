@@ -78,6 +78,21 @@ if grep -q '\$raloc/retroarch' "${script}"; then
   echo "running ${script} with RetroArch from ${RA_DIR}" >&2
 fi
 
+# Celeste Classic (ccleste) writes ccleste-input-cfg.txt on its first start
+# with the header only, and then reads no controller buttons at all. Give it
+# its default mapping, with pause on L3 instead of START (gptokeyb already
+# turns START into Esc = pause; both together cancel each other). Only when
+# the file has no mapping yet, so own changes stay.
+CCL_DIR="${SD}/Data/ports/ccleste"
+CCL_CFG="${CCL_DIR}/ccleste-input-cfg.txt"
+if grep -q 'ccleste' "${script}" && [ -d "${CCL_DIR}" ] &&
+   ! grep -qvE '^[[:space:]]*(#.*)?$' "${CCL_CFG}" 2>/dev/null; then
+  echo "writing the controller mapping of ccleste" >&2
+  printf '%s \t%s\n' "# in-game" "controller" \
+    left dpleft right dpright up dpup down dpdown jump a dash b \
+    save leftshoulder load rightshoulder exit guide pause leftstick >"${CCL_CFG}"
+fi
+
 # Input diagnostics for ports.log: devices, their udev properties and, a
 # few seconds in, which process has which input device open.
 input_devices() {
