@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "pocket-controller",
+  "version": "0.3.0",
+  "type": "app",
+  "name": {
+    "en": "Pocket Controller",
+    "de": "Pocket Controller"
+  },
+  "description": {
+    "en": "Use the handheld as a wired USB gamepad for a PC. Quit: hold SELECT + START.",
+    "de": "Den Handheld als USB-Gamepad am PC nutzen. Beenden: SELECT + START halten."
+  },
+  "author": "fnune",
+  "category": "Tools",
+  "homepage": "https://github.com/fnune/pocket-controller",
+  "min_portalos": "0.45",
+  "launch": "launch.sh",
+  "license": "AGPL-3.0"
+}

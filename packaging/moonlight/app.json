@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "moonlight",
+  "version": "1.0.0",
+  "type": "app",
+  "name": {
+    "en": "Moonlight",
+    "de": "Moonlight"
+  },
+  "description": {
+    "en": "Stream games from your PC (Sunshine / GameStream) with the Moonlight client built into the device.",
+    "de": "Spiele vom PC streamen (Sunshine / GameStream) mit dem im Gerät eingebauten Moonlight-Client."
+  },
+  "author": "Moonlight / TrimUI, launcher by PortalOS",
+  "category": "Streaming",
+  "homepage": "https://moonlight-stream.org",
+  "min_portalos": "0.45",
+  "launch": "launch.sh",
+  "license": "Launcher MIT; Moonlight is part of the device firmware"
+}

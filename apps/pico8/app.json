@@ -1,17 +1,26 @@
 {
   "schema": 1,
   "id": "pico8",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "app",
   "name": {
     "en": "PICO-8",
     "de": "PICO-8"
   },
   "description": {
-    "en": "Run PICO-8 carts & Splore (needs your own PICO-8 copy).",
-    "de": "PICO-8-Carts & Splore starten (eigene PICO-8-Kopie nötig)."
+    "en": "Splore and your PICO-8 carts. Needs your own PICO-8 (pico8_64 + pico8.dat in /Bios/PICO).",
+    "de": "Splore und deine PICO-8-Carts. Braucht dein eigenes PICO-8 (pico8_64 + pico8.dat in /Bios/PICO)."
   },
-  "author": "Lexaloffle",
+  "author": "Lexaloffle; launcher by PortalOS, settings from josegonzalez/minui-pico-8-pak",
   "category": "Emulation",
-  "homepage": "https://www.lexaloffle.com/pico-8.php"
+  "homepage": "https://www.lexaloffle.com/pico-8.php",
+  "min_portalos": "0.45",
+  "launch": "launch.sh",
+  "license": "Launcher MIT; PICO-8 is not included (bring your own copy)",
+  "download": {
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pico8-v1.0.0/pico8-1.0.0.zip",
+    "sha256": "f4be7734c9e3073e3f2f9d3780f93b551758599084a1e15aa181e8d832952d34",
+    "size": 16457
+  },
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pico8-v1.0.0/icon-pico8.png"
 }

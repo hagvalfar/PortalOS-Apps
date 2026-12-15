@@ -1,17 +1,26 @@
 {
   "schema": 1,
   "id": "pocket-controller",
-  "version": "0.0.0",
+  "version": "0.3.0",
   "type": "app",
   "name": {
     "en": "Pocket Controller",
     "de": "Pocket Controller"
   },
   "description": {
-    "en": "Use the handheld as a gamepad for your PC.",
-    "de": "Den Handheld als Gamepad für den PC nutzen."
+    "en": "Use the handheld as a wired USB gamepad for a PC. Quit: hold SELECT + START.",
+    "de": "Den Handheld als USB-Gamepad am PC nutzen. Beenden: SELECT + START halten."
   },
   "author": "fnune",
   "category": "Tools",
-  "homepage": "https://github.com/fnune/pocket-controller"
+  "homepage": "https://github.com/fnune/pocket-controller",
+  "min_portalos": "0.45",
+  "launch": "launch.sh",
+  "license": "AGPL-3.0",
+  "download": {
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pocket-controller-v0.3.0/pocket-controller-0.3.0.zip",
+    "sha256": "5a88554dfe3c9e5a534d89b4b131d108b17890e2be77dd40510818002e3ba79e",
+    "size": 641107
+  },
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pocket-controller-v0.3.0/icon-pocket-controller.png"
 }
