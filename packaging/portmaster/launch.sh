@@ -88,6 +88,34 @@ if [ ! -f "${SITE}/.portalos-pyext-1" ]; then
     fail "Python-Module konnten nicht kopiert werden (Karte voll?)." "Could not copy the python modules (card full?)."
 fi
 
+# The PortalOS theme (XMB look). It is refreshed when the app brings a new
+# one, and chosen once, only while PortMaster still uses its default theme.
+TH_SRC="./theme/portalos"
+TH_DST="${PMC}/themes/portalos"
+if [ -f "${TH_SRC}/theme.json" ]; then
+  if [ "$(md5sum <"${TH_SRC}/theme.json")" != "$(md5sum 2>/dev/null <"${TH_DST}/theme.json")" ]; then
+    echo "installing the PortalOS theme" >&2
+    mkdir -p "${PMC}/themes" && rm -rf "${TH_DST}" && cp -r "${TH_SRC}" "${TH_DST}"
+  fi
+  CFG="${PMC}/config/config.json"
+  if [ -f "${CFG}" ] && [ ! -f "${PMC}/config/.portalos-theme" ]; then
+    python3 - "${CFG}" <<'PY' && : >"${PMC}/config/.portalos-theme"
+import json, sys
+p = sys.argv[1]
+with open(p) as f:
+    cfg = json.load(f)
+if cfg.get("theme", "default_theme") == "default_theme":
+    cfg["theme"] = "portalos"
+    cfg["theme-scheme"] = "PortalOS"
+    with open(p + ".tmp", "w") as f:
+        json.dump(cfg, f, indent=4, sort_keys=True)
+    import os
+    os.replace(p + ".tmp", p)
+    print("PortMaster theme set to PortalOS", file=sys.stderr)
+PY
+  fi
+fi
+
 # PortMasterDialog keeps its pipes in /dev/shm, which the stock firmware lacks.
 if [ ! -d /dev/shm ]; then
   mkdir -p /dev/shm && mount -t tmpfs -o mode=1777,size=16m tmpfs /dev/shm 2>/dev/null

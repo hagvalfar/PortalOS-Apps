@@ -19,22 +19,29 @@ message() {
 rm -rf "${BIN}" "${RUN_DIR}"
 mkdir -p "${BIN}" "${RUN_DIR}"
 
-# pkill [-SIG] [-f] <name>: funcs.txt and many ports use it; busybox has
-# killall only, which matches the process name.
+# funcs.txt and many ports use pkill.
 cat >"${BIN}/pkill" <<'EOF'
 #!/bin/sh
+# pkill [-SIG] [-f] <pattern> with busybox pgrep (the stock firmware has no pkill).
 sig=""
+full=""
 name=""
 for a in "$@"; do
   case "$a" in
-    -f|-x|-e) ;;
+    -f) full="-f" ;;
+    -x|-e) ;;
     -[0-9]*|-[A-Z]*) sig="$a" ;;
     *) name="$a" ;;
   esac
 done
 [ -n "${name}" ] || exit 1
-name="${name%% *}"
-killall ${sig} "$(basename "${name}")" 2>/dev/null
+hit=1
+for pid in $(pgrep ${full} "${name}"); do
+  # Not this script (its own command line matches -f patterns too).
+  grep -q "portal-port-bin/pkill" "/proc/${pid}/cmdline" 2>/dev/null && continue
+  kill ${sig} "${pid}" 2>/dev/null && hit=0
+done
+exit "${hit}"
 EOF
 
 # The "Launching <port>" splash of control.txt.
@@ -71,7 +78,37 @@ if grep -q '\$raloc/retroarch' "${script}"; then
   echo "running ${script} with RetroArch from ${RA_DIR}" >&2
 fi
 
+# Input diagnostics for ports.log: devices, their udev properties and, a
+# few seconds in, which process has which input device open.
+input_devices() {
+  grep -E '^(N|H):' /proc/bus/input/devices 2>/dev/null | sed 's/^/  /'
+}
+{
+  echo "--- input devices (udevd: $(pidof udevd || echo none))"
+  input_devices
+  for e in /dev/input/event*; do
+    echo "  ${e}: $(udevadm info -q property -n "${e}" 2>/dev/null | grep '^ID_INPUT' | tr '\n' ' ')"
+  done
+} >&2
+(
+  sleep 6
+  {
+    echo "--- after 6 s"
+    input_devices
+    for p in /proc/[0-9]*; do
+      for f in "${p}"/fd/*; do
+        l="$(readlink "${f}" 2>/dev/null)"
+        case "${l}" in
+          /dev/input/*|/dev/uinput) echo "  ${p#/proc/} $(tr '\0' ' ' <"${p}/cmdline" 2>/dev/null | cut -c1-60) -> ${l}" ;;
+        esac
+      done
+    done
+  } >&2
+) &
+diag_pid=$!
+
 bash "${run}"
 rc=$?
+kill "${diag_pid}" 2>/dev/null
 rm -rf "${RUN_DIR}"
 exit "${rc}"
