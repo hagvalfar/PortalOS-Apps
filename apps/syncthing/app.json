@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "syncthing",
+  "version": "0.0.0",
+  "type": "service",
+  "name": {
+    "en": "Syncthing",
+    "de": "Syncthing"
+  },
+  "description": {
+    "en": "Keep saves in sync with your PC and other devices.",
+    "de": "Spielstände mit PC & anderen Geräten synchron halten."
+  },
+  "author": "PortalOS",
+  "category": "Sync",
+  "license": "MPL-2.0",
+  "homepage": "https://syncthing.net",
+  "service": {
+    "start": "start.sh",
+    "stop": "stop.sh",
+    "info": "http://{ip}:8384"
+  }
+}

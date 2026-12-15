@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "retroarch",
+  "version": "0.0.0",
+  "type": "app",
+  "name": {
+    "en": "RetroArch",
+    "de": "RetroArch"
+  },
+  "description": {
+    "en": "Play PS1, GBA, SNES, arcade & more with libretro cores.",
+    "de": "PS1, GBA, SNES, Arcade & mehr mit libretro-Cores spielen."
+  },
+  "author": "Libretro",
+  "category": "Emulation",
+  "homepage": "https://www.retroarch.com",
+  "featured": true
+}

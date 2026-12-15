@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "portmaster",
+  "version": "0.0.0",
+  "type": "app",
+  "name": {
+    "en": "PortMaster",
+    "de": "PortMaster"
+  },
+  "description": {
+    "en": "Install native Linux ports (Stardew Valley, Celeste, Balatro & more).",
+    "de": "Native Linux-Ports installieren (Stardew Valley, Celeste, Balatro & mehr)."
+  },
+  "author": "PortsMaster Team",
+  "category": "Games",
+  "homepage": "https://portmaster.games",
+  "featured": true
+}

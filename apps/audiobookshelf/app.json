@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "audiobookshelf",
+  "version": "0.0.0",
+  "type": "app",
+  "name": {
+    "en": "Audiobookshelf",
+    "de": "Audiobookshelf"
+  },
+  "description": {
+    "en": "Stream audiobooks & podcasts from your Audiobookshelf server.",
+    "de": "Hörbücher & Podcasts vom eigenen Audiobookshelf-Server hören."
+  },
+  "author": "ExpandedPlum",
+  "category": "Media",
+  "homepage": "https://github.com/ExpandedPlum/ABS-NextUi"
+}

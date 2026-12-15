@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "pocket-controller",
+  "version": "0.0.0",
+  "type": "app",
+  "name": {
+    "en": "Pocket Controller",
+    "de": "Pocket Controller"
+  },
+  "description": {
+    "en": "Use the handheld as a gamepad for your PC.",
+    "de": "Den Handheld als Gamepad für den PC nutzen."
+  },
+  "author": "fnune",
+  "category": "Tools",
+  "homepage": "https://github.com/fnune/pocket-controller"
+}

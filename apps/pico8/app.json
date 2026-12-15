@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "pico8",
+  "version": "0.0.0",
+  "type": "app",
+  "name": {
+    "en": "PICO-8",
+    "de": "PICO-8"
+  },
+  "description": {
+    "en": "Run PICO-8 carts & Splore (needs your own PICO-8 copy).",
+    "de": "PICO-8-Carts & Splore starten (eigene PICO-8-Kopie nötig)."
+  },
+  "author": "Lexaloffle",
+  "category": "Emulation",
+  "homepage": "https://www.lexaloffle.com/pico-8.php"
+}

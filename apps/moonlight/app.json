@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "moonlight",
+  "version": "0.0.0",
+  "type": "app",
+  "name": {
+    "en": "Moonlight",
+    "de": "Moonlight"
+  },
+  "description": {
+    "en": "Stream PC games from Sunshine / GameStream.",
+    "de": "PC-Spiele per Sunshine / GameStream streamen."
+  },
+  "author": "Moonlight",
+  "category": "Streaming",
+  "homepage": "https://moonlight-stream.org"
+}

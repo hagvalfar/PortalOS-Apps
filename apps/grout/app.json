@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "grout",
+  "version": "0.0.0",
+  "type": "app",
+  "name": {
+    "en": "Grout (RomM)",
+    "de": "Grout (RomM)"
+  },
+  "description": {
+    "en": "Browse & download your self-hosted RomM library.",
+    "de": "Die eigene RomM-Bibliothek durchsuchen & herunterladen."
+  },
+  "author": "rommapp",
+  "category": "ROM Management",
+  "homepage": "https://github.com/rommapp/grout"
+}

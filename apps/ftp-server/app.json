@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "ftp-server",
+  "version": "0.0.0",
+  "type": "service",
+  "name": {
+    "en": "FTP Server",
+    "de": "FTP-Server"
+  },
+  "description": {
+    "en": "Copy games, music & saves over Wi-Fi with any FTP client.",
+    "de": "Spiele, Musik & Spielstände per WLAN mit jedem FTP-Programm kopieren."
+  },
+  "author": "PortalOS",
+  "category": "File Transfer",
+  "service": {
+    "start": "start.sh",
+    "stop": "stop.sh",
+    "info": "ftp://{ip}:21"
+  }
+}

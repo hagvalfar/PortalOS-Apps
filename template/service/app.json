@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "my-service",
+  "version": "1.0.0",
+  "type": "service",
+  "name": {
+    "en": "My Service",
+    "de": "Mein Dienst"
+  },
+  "description": {
+    "en": "One sentence about what it does.",
+    "de": "Ein Satz, was die App tut."
+  },
+  "author": "Your Name",
+  "license": "MIT",
+  "category": "Tools",
+  "service": {
+    "start": "start.sh",
+    "stop": "stop.sh",
+    "status": "status.sh",
+    "info": "Running on {ip}"
+  },
+  "homepage": "https://github.com/you/my-service",
+  "min_portalos": "0.45"
+}

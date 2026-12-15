@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "id": "cheat-downloader",
+  "version": "0.0.0",
+  "type": "app",
+  "name": {
+    "en": "Cheat Downloader",
+    "de": "Cheat Downloader"
+  },
+  "description": {
+    "en": "Download cheat files for your games over Wi-Fi.",
+    "de": "Cheat-Dateien für deine Spiele per WLAN laden."
+  },
+  "author": "ExpandedPlum",
+  "category": "ROM Management",
+  "homepage": "https://github.com/ExpandedPlum/another-nextui-cheat-downloader"
+}

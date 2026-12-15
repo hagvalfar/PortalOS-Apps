@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "filebrowser",
+  "version": "0.0.0",
+  "type": "service",
+  "name": {
+    "en": "File Browser",
+    "de": "Dateibrowser"
+  },
+  "description": {
+    "en": "Manage the SD card from any web browser.",
+    "de": "Die SD-Karte aus jedem Webbrowser verwalten."
+  },
+  "author": "PortalOS",
+  "category": "File Transfer",
+  "license": "Apache-2.0",
+  "homepage": "https://filebrowser.org",
+  "service": {
+    "start": "start.sh",
+    "stop": "stop.sh",
+    "info": "http://{ip}:8080"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "id": "ssh-server",
+  "version": "0.0.0",
+  "type": "service",
+  "name": {
+    "en": "SSH Server",
+    "de": "SSH-Server"
+  },
+  "description": {
+    "en": "Remote terminal access (Dropbear).",
+    "de": "Fernzugriff per Terminal (Dropbear)."
+  },
+  "author": "PortalOS",
+  "category": "Developer Tools",
+  "homepage": "https://matt.ucc.asn.au/dropbear/dropbear.html",
+  "service": {
+    "start": "start.sh",
+    "stop": "stop.sh",
+    "info": "ssh root@{ip}"
+  }
+}
