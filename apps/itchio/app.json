@@ -1,17 +1,26 @@
 {
   "schema": 1,
   "id": "itchio",
-  "version": "0.0.0",
+  "version": "1.1.1",
   "type": "app",
   "name": {
     "en": "itch.io",
     "de": "itch.io"
   },
   "description": {
-    "en": "Browse & download indie games and homebrew from itch.io.",
-    "de": "Indie-Spiele & Homebrew von itch.io finden & laden."
+    "en": "Browse and download indie games and homebrew from itch.io.",
+    "de": "Indie-Spiele und Homebrew von itch.io durchsuchen und laden."
   },
   "author": "carroarmato0",
   "category": "Games",
-  "homepage": "https://github.com/carroarmato0/NextUI-Itchio-Pak"
+  "homepage": "https://github.com/carroarmato0/NextUI-Itchio-Pak",
+  "min_portalos": "0.45",
+  "launch": "portal-launch.sh",
+  "license": "MIT",
+  "download": {
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/itchio-v1.1.1/itchio-1.1.1.zip",
+    "sha256": "f3e605d228040a5cb3b2d0dc00e10ac0aea75716b372ccde44c833d26f040829",
+    "size": 14919229
+  },
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/itchio-v1.1.1/icon-itchio.png"
 }

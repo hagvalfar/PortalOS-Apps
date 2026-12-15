@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "grout",
+  "version": "5.4.1.0",
+  "type": "app",
+  "name": {
+    "en": "Grout (RomM)",
+    "de": "Grout (RomM)"
+  },
+  "description": {
+    "en": "Browse and download games from your own RomM server. Map PSP to /ISO in its settings.",
+    "de": "Spiele vom eigenen RomM-Server durchsuchen und laden. PSP in den Einstellungen auf /ISO legen."
+  },
+  "author": "The RomM Team",
+  "category": "ROM Management",
+  "homepage": "https://github.com/rommapp/grout",
+  "min_portalos": "0.45",
+  "launch": "portal-launch.sh",
+  "license": "MIT"
+}

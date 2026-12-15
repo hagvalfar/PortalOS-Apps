@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "ftp-server",
+  "version": "0.16.10",
+  "type": "service",
+  "name": {
+    "en": "FTP Server",
+    "de": "FTP-Server"
+  },
+  "description": {
+    "en": "Copy games, music and saves with any FTP client (FileZilla, Windows Explorer, phone apps).",
+    "de": "Spiele, Musik und Spielstände mit jedem FTP-Programm kopieren (FileZilla, Explorer, Handy-Apps)."
+  },
+  "author": "Florent Clairambault (ftpserver), packaged by PortalOS",
+  "category": "File Transfer",
+  "homepage": "https://github.com/fclairamb/ftpserver",
+  "min_portalos": "0.45",
+  "service": {
+    "start": "start.sh",
+    "stop": "stop.sh",
+    "status": "status.sh",
+    "info": "ftp://{ip}:2121"
+  },
+  "license": "MIT"
+}

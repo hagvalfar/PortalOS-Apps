@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "dufs",
+  "version": "0.47.0",
+  "type": "service",
+  "name": {
+    "en": "Wi-Fi File Server",
+    "de": "WLAN-Dateiserver"
+  },
+  "description": {
+    "en": "Web page to upload and download files on the SD card. Open the address in any browser.",
+    "de": "Webseite zum Hoch- und Herunterladen von Dateien auf der SD-Karte. Adresse im Browser öffnen."
+  },
+  "author": "sigoden (dufs), packaged by PortalOS",
+  "category": "File Transfer",
+  "homepage": "https://github.com/sigoden/dufs",
+  "min_portalos": "0.45",
+  "service": {
+    "start": "start.sh",
+    "stop": "stop.sh",
+    "status": "status.sh",
+    "info": "http://{ip}:5000"
+  },
+  "license": "MIT OR Apache-2.0"
+}

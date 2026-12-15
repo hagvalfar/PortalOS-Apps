@@ -1,12 +1,47 @@
 # Packaging recipes
 
-Apps that the PortalOS project packages itself (mostly programs that were
-available in the former NextUI-based store) get a folder here with:
+Apps that the PortalOS project packages itself have a folder here:
 
-- `build.sh`: fetches the upstream release (pinned version and checksum) and
-  assembles the app folder,
-- the PortalOS files (`app.json`, scripts, `icon.png`),
-- `LICENSE` / notes for the upstream program.
+| Folder | Upstream | Kind |
+|---|---|---|
+| `dufs` | [sigoden/dufs](https://github.com/sigoden/dufs) | service, port 5000 |
+| `filebrowser` | [filebrowser/filebrowser](https://github.com/filebrowser/filebrowser) | service, port 8080 |
+| `syncthing` | [syncthing/syncthing](https://github.com/syncthing/syncthing) | service, port 8384 |
+| `ftp-server` | [fclairamb/ftpserver](https://github.com/fclairamb/ftpserver) | service, port 2121 |
+| `web-terminal` | [tsl0922/ttyd](https://github.com/tsl0922/ttyd) | service, port 7681 |
+| `ssh-server` | Dropbear (build of [josegonzalez/minui-dropbear-server-pak](https://github.com/josegonzalez/minui-dropbear-server-pak)) | service, port 22 |
+| `grout`, `itchio` | the upstream NextUI pak, unchanged, plus `portal-launch.sh` | app |
+| `audiobookshelf` | launcher only: downloads the upstream pak on first start (no license to redistribute) | app |
+| `retroarch` | launcher for `/RetroArch` of the PortalOS SD image | app |
 
-The resulting zip is published as a release of this repository and listed in
-`apps/<id>/app.json` like any other app.
+Each folder holds the PortalOS files (`app.json`, scripts) and `build.sh`,
+which downloads the pinned upstream release, checks its SHA-256 and builds
+`build/aarch64/<id>-<version>.zip` plus its catalog entry
+`build/aarch64/<id>.json`:
+
+```sh
+bash packaging/dufs/build.sh                         # device package
+PORTALAPP_ARCH=x86_64 bash packaging/dufs/build.sh   # test build for a Linux PC
+```
+
+## Services
+
+Services use `lib/service.sh` (copied into the package as
+`bin/portal-service.sh`): start detached in their own process group, stop
+the whole group, and a password generated on first start
+(`PortalOS/appdata/<id>/password`, edit it to choose your own). The start
+script writes the line My Apps shows (address, user `portal`, password) to
+`$PORTAL_DATA_DIR/service-info.txt`. Everything a service stores lives in
+`PortalOS/appdata/<id>` and survives updates.
+
+## Publishing a new version
+
+1. Raise the version in `app.json` and `build.sh` (also for a change of
+   the PortalOS scripts only: add a fourth number, e.g. `0.47.0.1`).
+2. Build, then create the release `<id>-v<version>` with the zip and the
+   icon (`icon-<id>.png`).
+3. Copy `build/aarch64/<id>.json` to `apps/<id>/app.json`, keep `icon_url`
+   and `featured`, and push. CI downloads and verifies the package.
+
+Never replace the zip of an existing release: GitHub caches downloads for a
+few minutes and devices would get a file that does not match the checksum.

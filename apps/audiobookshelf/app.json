@@ -1,17 +1,26 @@
 {
   "schema": 1,
   "id": "audiobookshelf",
-  "version": "0.0.0",
+  "version": "0.4.1",
   "type": "app",
   "name": {
     "en": "Audiobookshelf",
     "de": "Audiobookshelf"
   },
   "description": {
-    "en": "Stream audiobooks & podcasts from your Audiobookshelf server.",
-    "de": "Hörbücher & Podcasts vom eigenen Audiobookshelf-Server hören."
+    "en": "Stream audiobooks and podcasts from your own Audiobookshelf server.",
+    "de": "Hörbücher und Podcasts vom eigenen Audiobookshelf-Server hören."
   },
-  "author": "ExpandedPlum",
+  "author": "ExpandedPlum (ABS-NextUi)",
   "category": "Media",
-  "homepage": "https://github.com/ExpandedPlum/ABS-NextUi"
+  "homepage": "https://github.com/ExpandedPlum/ABS-NextUi",
+  "min_portalos": "0.45",
+  "launch": "portal-launch.sh",
+  "license": "Launcher MIT; the app is downloaded from its author",
+  "download": {
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/audiobookshelf-v0.4.1/audiobookshelf-0.4.1.zip",
+    "sha256": "02b9527e354f5ae71529fb5b5c9617d6fa1fa90abadd0d1eca5d819db4b4187c",
+    "size": 15988
+  },
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/audiobookshelf-v0.4.1/icon-audiobookshelf.png"
 }

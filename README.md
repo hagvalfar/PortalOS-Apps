@@ -52,3 +52,7 @@ Test it on the device: copy the folder to `/mnt/SDCARD/PortalOS/apps/my-app/` (f
 | `tools/portalapp.py` | init / validate / pack / check-entry / build-catalog |
 | `template/` | starting points for an app and a service |
 | `packaging/` | build recipes for apps the project packages itself |
+
+## License
+
+The tools, templates, recipes and scripts of this repository are under the [MIT License](LICENSE). Every app keeps the license of its authors; packages carry them in `licenses/`, and each catalog entry names it in `license`.

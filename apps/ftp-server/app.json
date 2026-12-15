@@ -1,21 +1,31 @@
 {
   "schema": 1,
   "id": "ftp-server",
-  "version": "0.0.0",
+  "version": "0.16.10",
   "type": "service",
   "name": {
     "en": "FTP Server",
     "de": "FTP-Server"
   },
   "description": {
-    "en": "Copy games, music & saves over Wi-Fi with any FTP client.",
-    "de": "Spiele, Musik & Spielstände per WLAN mit jedem FTP-Programm kopieren."
+    "en": "Copy games, music and saves with any FTP client (FileZilla, Windows Explorer, phone apps).",
+    "de": "Spiele, Musik und Spielstände mit jedem FTP-Programm kopieren (FileZilla, Explorer, Handy-Apps)."
   },
-  "author": "PortalOS",
+  "author": "Florent Clairambault (ftpserver), packaged by PortalOS",
   "category": "File Transfer",
+  "homepage": "https://github.com/fclairamb/ftpserver",
+  "min_portalos": "0.45",
   "service": {
     "start": "start.sh",
     "stop": "stop.sh",
-    "info": "ftp://{ip}:21"
-  }
+    "status": "status.sh",
+    "info": "ftp://{ip}:2121"
+  },
+  "license": "MIT",
+  "download": {
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ftp-server-v0.16.10/ftp-server-0.16.10.zip",
+    "sha256": "17995732ea8325425d629a80c0aedc221ee0d5878a955cbb17aa4548083882f6",
+    "size": 13226285
+  },
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ftp-server-v0.16.10/icon-ftp-server.png"
 }

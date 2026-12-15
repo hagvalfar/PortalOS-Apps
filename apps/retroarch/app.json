@@ -1,18 +1,27 @@
 {
   "schema": 1,
   "id": "retroarch",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "app",
   "name": {
     "en": "RetroArch",
     "de": "RetroArch"
   },
   "description": {
-    "en": "Play PS1, GBA, SNES, arcade & more with libretro cores.",
-    "de": "PS1, GBA, SNES, Arcade & mehr mit libretro-Cores spielen."
+    "en": "Start the RetroArch of the PortalOS SD card for PS1, GBA, SNES, arcade and more.",
+    "de": "Startet das RetroArch der PortalOS-SD-Karte für PS1, GBA, SNES, Arcade und mehr."
   },
-  "author": "Libretro",
+  "author": "Libretro, launcher by PortalOS",
   "category": "Emulation",
   "homepage": "https://www.retroarch.com",
+  "min_portalos": "0.45",
+  "launch": "launch.sh",
+  "license": "Launcher MIT; RetroArch GPL-3.0 (on the SD card)",
+  "download": {
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/retroarch-v1.0.0/retroarch-1.0.0.zip",
+    "sha256": "e9665eda204e7297f6358a6d9296aae163470f5d7c52a53fed4a564542c86bf7",
+    "size": 12210
+  },
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/retroarch-v1.0.0/icon-retroarch.png",
   "featured": true
 }

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "ssh-server",
+  "version": "2024.86",
+  "type": "service",
+  "name": {
+    "en": "SSH Server",
+    "de": "SSH-Server"
+  },
+  "description": {
+    "en": "Log in from a PC terminal (ssh) or copy files over SFTP, e.g. with WinSCP or FileZilla.",
+    "de": "Vom PC-Terminal einloggen (ssh) oder Dateien per SFTP kopieren, z. B. mit WinSCP oder FileZilla."
+  },
+  "author": "Matt Johnston (Dropbear), packaged by PortalOS",
+  "category": "Developer Tools",
+  "homepage": "https://matt.ucc.asn.au/dropbear/dropbear.html",
+  "min_portalos": "0.45",
+  "service": {
+    "start": "start.sh",
+    "stop": "stop.sh",
+    "status": "status.sh",
+    "info": "ssh root@{ip}"
+  },
+  "license": "MIT"
+}

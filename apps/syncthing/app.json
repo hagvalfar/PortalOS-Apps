@@ -1,23 +1,32 @@
 {
   "schema": 1,
   "id": "syncthing",
-  "version": "0.0.0",
+  "version": "2.2.0",
   "type": "service",
   "name": {
     "en": "Syncthing",
     "de": "Syncthing"
   },
   "description": {
-    "en": "Keep saves in sync with your PC and other devices.",
-    "de": "Spielstände mit PC & anderen Geräten synchron halten."
+    "en": "Keep saves and files in sync with your PC or phone, directly and without a cloud.",
+    "de": "Spielstände und Dateien direkt mit PC oder Handy synchron halten, ohne Cloud."
   },
-  "author": "PortalOS",
+  "author": "Syncthing Foundation, packaged by PortalOS",
   "category": "Sync",
-  "license": "MPL-2.0",
   "homepage": "https://syncthing.net",
+  "min_portalos": "0.45",
   "service": {
     "start": "start.sh",
     "stop": "stop.sh",
+    "status": "status.sh",
     "info": "http://{ip}:8384"
-  }
+  },
+  "license": "MPL-2.0",
+  "download": {
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/syncthing-v2.2.0/syncthing-2.2.0.zip",
+    "sha256": "e64f23297ca607ded60c0eadd49b4069b02d6ce78e6991ab3298997814785a80",
+    "size": 13138161
+  },
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/syncthing-v2.2.0/icon-syncthing.png",
+  "featured": true
 }

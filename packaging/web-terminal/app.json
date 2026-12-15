@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "web-terminal",
+  "version": "1.7.7",
+  "type": "service",
+  "name": {
+    "en": "Web Terminal",
+    "de": "Web-Terminal"
+  },
+  "description": {
+    "en": "A command line of the device in your web browser, for tinkering and troubleshooting.",
+    "de": "Die Kommandozeile des Geräts im Webbrowser, zum Basteln und zur Fehlersuche."
+  },
+  "author": "Shuanglei Tao (ttyd), packaged by PortalOS",
+  "category": "Developer Tools",
+  "homepage": "https://github.com/tsl0922/ttyd",
+  "min_portalos": "0.45",
+  "service": {
+    "start": "start.sh",
+    "stop": "stop.sh",
+    "status": "status.sh",
+    "info": "http://{ip}:7681"
+  },
+  "license": "MIT"
+}

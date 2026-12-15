@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "syncthing",
+  "version": "2.2.0",
+  "type": "service",
+  "name": {
+    "en": "Syncthing",
+    "de": "Syncthing"
+  },
+  "description": {
+    "en": "Keep saves and files in sync with your PC or phone, directly and without a cloud.",
+    "de": "Spielstände und Dateien direkt mit PC oder Handy synchron halten, ohne Cloud."
+  },
+  "author": "Syncthing Foundation, packaged by PortalOS",
+  "category": "Sync",
+  "homepage": "https://syncthing.net",
+  "min_portalos": "0.45",
+  "service": {
+    "start": "start.sh",
+    "stop": "stop.sh",
+    "status": "status.sh",
+    "info": "http://{ip}:8384"
+  },
+  "license": "MPL-2.0"
+}

@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "itchio",
+  "version": "1.1.1",
+  "type": "app",
+  "name": {
+    "en": "itch.io",
+    "de": "itch.io"
+  },
+  "description": {
+    "en": "Browse and download indie games and homebrew from itch.io.",
+    "de": "Indie-Spiele und Homebrew von itch.io durchsuchen und laden."
+  },
+  "author": "carroarmato0",
+  "category": "Games",
+  "homepage": "https://github.com/carroarmato0/NextUI-Itchio-Pak",
+  "min_portalos": "0.45",
+  "launch": "portal-launch.sh",
+  "license": "MIT"
+}

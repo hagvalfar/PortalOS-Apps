@@ -1,22 +1,31 @@
 {
   "schema": 1,
   "id": "ssh-server",
-  "version": "0.0.0",
+  "version": "2024.86",
   "type": "service",
   "name": {
     "en": "SSH Server",
     "de": "SSH-Server"
   },
   "description": {
-    "en": "Remote terminal access (Dropbear).",
-    "de": "Fernzugriff per Terminal (Dropbear)."
+    "en": "Log in from a PC terminal (ssh) or copy files over SFTP, e.g. with WinSCP or FileZilla.",
+    "de": "Vom PC-Terminal einloggen (ssh) oder Dateien per SFTP kopieren, z. B. mit WinSCP oder FileZilla."
   },
-  "author": "PortalOS",
+  "author": "Matt Johnston (Dropbear), packaged by PortalOS",
   "category": "Developer Tools",
   "homepage": "https://matt.ucc.asn.au/dropbear/dropbear.html",
+  "min_portalos": "0.45",
   "service": {
     "start": "start.sh",
     "stop": "stop.sh",
+    "status": "status.sh",
     "info": "ssh root@{ip}"
-  }
+  },
+  "license": "MIT",
+  "download": {
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ssh-server-v2024.86/ssh-server-2024.86.zip",
+    "sha256": "628b3b7aa7d55b816b70254b8e468d98564b43a7a591de61e074fceed4a1e693",
+    "size": 158728
+  },
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ssh-server-v2024.86/icon-ssh-server.png"
 }

@@ -1,23 +1,31 @@
 {
   "schema": 1,
   "id": "filebrowser",
-  "version": "0.0.0",
+  "version": "2.63.23",
   "type": "service",
   "name": {
     "en": "File Browser",
     "de": "Dateibrowser"
   },
   "description": {
-    "en": "Manage the SD card from any web browser.",
-    "de": "Die SD-Karte aus jedem Webbrowser verwalten."
+    "en": "Manage the SD card in your web browser: upload, download, rename, edit and share files.",
+    "de": "SD-Karte im Webbrowser verwalten: Dateien hochladen, laden, umbenennen, bearbeiten und teilen."
   },
-  "author": "PortalOS",
+  "author": "File Browser team, packaged by PortalOS",
   "category": "File Transfer",
-  "license": "Apache-2.0",
   "homepage": "https://filebrowser.org",
+  "min_portalos": "0.45",
   "service": {
     "start": "start.sh",
     "stop": "stop.sh",
+    "status": "status.sh",
     "info": "http://{ip}:8080"
-  }
+  },
+  "license": "Apache-2.0",
+  "download": {
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/filebrowser-v2.63.23/filebrowser-2.63.23.zip",
+    "sha256": "c5a62fc1428b4391dc7c04f044e39c956c8f1b5081c49a122c399db9d63853d3",
+    "size": 14580367
+  },
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/filebrowser-v2.63.23/icon-filebrowser.png"
 }
