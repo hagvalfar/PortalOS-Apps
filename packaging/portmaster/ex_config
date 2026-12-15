@@ -1,0 +1,4 @@
+# Created by PortalOS for PortMaster (TrimUI edition), which reads this file
+# from the TrimUI firmware layout. EX_RESOURCE_PATH holds the picture and
+# font PortMaster shows while a port starts.
+export EX_RESOURCE_PATH="/mnt/SDCARD/System/resources"
