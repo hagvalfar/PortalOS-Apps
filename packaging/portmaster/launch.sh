@@ -40,8 +40,36 @@ mkdir -p "${SD}/System/etc" "${SD}/System/resources" "${SD}/Data/ports" "${SD}/D
 [ -f "${SD}/System/etc/ex_config" ] || cp ./ex_config "${SD}/System/etc/ex_config"
 [ -f "${SD}/System/resources/background.png" ] ||
   cp "${PM}/PortMaster/resources/background.png" "${SD}/System/resources/background.png" 2>/dev/null
+
+# pugwash unpacks pylibs.zip and then the Noto fonts (NotoSans.tar.xz) with
+# python's lzma module, which the stock python3.10 does not have, and the
+# busybox tar of funcs.txt cannot read xz either. Do both here, with the 7zz
+# PortMaster ships; after a PortMaster update this runs again.
+PMC="${PM}/PortMaster"
+if [ -f "${PMC}/pylibs.zip" ]; then
+  echo "unpacking pylibs.zip" >&2
+  rm -rf "${PMC}/pylibs" "${PMC}/exlibs"
+  if unzip -o -q "${PMC}/pylibs.zip" -d "${PMC}"; then
+    printf '%s' "$(md5sum "${PMC}/pylibs.zip" | cut -d' ' -f1)" >"${PMC}/pylibs.zip.md5"
+    rm -f "${PMC}/pylibs.zip"
+  fi
+fi
+RES="${PMC}/pylibs/resources"
+if [ -f "${RES}/NotoSans.tar.xz" ] && [ ! -f "${RES}/NotoSansTC-Regular.ttf" ]; then
+  echo "unpacking the Noto fonts" >&2
+  Z="${PMC}/7zzs.aarch64"
+  chmod +x "${Z}" 2>/dev/null
+  "${Z}" x -so "${RES}/NotoSans.tar.xz" 2>/dev/null | "${Z}" x -si -ttar -y -o"${RES}" >/dev/null ||
+    fail "Schriften konnten nicht entpackt werden (Karte voll?)." "Could not unpack the fonts (card full?)."
+fi
+[ -f "${RES}/NotoSansJP-Regular.ttf" ] && rm -f "${RES}/NotoSans.tar.xz"
 [ -f "${SD}/System/resources/DejaVuSans.ttf" ] ||
-  unzip -p "${PM}/PortMaster/pylibs.zip" pylibs/resources/DejaVuSans.ttf >"${SD}/System/resources/DejaVuSans.ttf" 2>/dev/null
+  cp "${RES}/DejaVuSans.ttf" "${SD}/System/resources/DejaVuSans.ttf" 2>/dev/null
+
+# PortMasterDialog keeps its pipes in /dev/shm, which the stock firmware lacks.
+if [ ! -d /dev/shm ]; then
+  mkdir -p /dev/shm && mount -t tmpfs -o mode=1777,size=16m tmpfs /dev/shm 2>/dev/null
+fi
 # PortMaster copies its control.txt to /roms/ports/PortMaster on TrimUI.
 mkdir -p /roms/ports/PortMaster 2>/dev/null || echo "note: /roms is not writable" >&2
 

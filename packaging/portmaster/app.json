@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "portmaster",
-  "version": "2026.12.14",
+  "version": "2026.12.15",
   "type": "app",
   "name": {
     "en": "PortMaster",
