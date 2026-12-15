@@ -66,6 +66,18 @@ fi
 [ -f "${SD}/System/resources/DejaVuSans.ttf" ] ||
   cp "${RES}/DejaVuSans.ttf" "${SD}/System/resources/DejaVuSans.ttf" 2>/dev/null
 
+# The stock python 3.10 lacks the xml package and pyexpat, which harbourmaster
+# imports. Both ship in pyext/ and go to the user site-packages of the HOME
+# PortMaster and the ports use (mod_TrimUI.txt), where python finds them.
+SITE="${SD}/Data/home/.local/lib/python3.10/site-packages"
+if [ ! -f "${SITE}/.portalos-pyext-1" ]; then
+  echo "installing xml/pyexpat to ${SITE}" >&2
+  mkdir -p "${SITE}" && rm -rf "${SITE}/xml" &&
+    cp -r ./pyext/xml ./pyext/pyexpat.cpython-310-aarch64-linux-gnu.so "${SITE}/" &&
+    : >"${SITE}/.portalos-pyext-1" ||
+    fail "Python-Module konnten nicht kopiert werden (Karte voll?)." "Could not copy the python modules (card full?)."
+fi
+
 # PortMasterDialog keeps its pipes in /dev/shm, which the stock firmware lacks.
 if [ ! -d /dev/shm ]; then
   mkdir -p /dev/shm && mount -t tmpfs -o mode=1777,size=16m tmpfs /dev/shm 2>/dev/null

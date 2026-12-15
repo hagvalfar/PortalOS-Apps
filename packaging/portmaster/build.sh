@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PortMaster, TrimUI edition (PortsMaster/PortMaster-GUI release
 # 2026.12.14-0830, MIT), bundled as is and unpacked on first start.
-ID=portmaster VERSION=2026.12.15
+ID=portmaster VERSION=2026.12.16
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "portmaster: aarch64 only" >&2; exit 0; }
 stage
@@ -13,4 +13,16 @@ cp "${zip}" "${STAGE}/trimui.portmaster.zip"
 cp "${lic}" "${STAGE}/licenses/PortMaster-GUI-MIT.txt"
 unzip -p "${zip}" Apps/PortMaster/icon.png >"${STAGE}/icon.png"
 [[ -s "${STAGE}/icon.png" ]]
+
+# The stock python 3.10.4 has no xml package and no pyexpat, which
+# harbourmaster needs; built once from the CPython source (docker toolchain).
+py="$(fetch https://www.python.org/ftp/python/3.10.4/Python-3.10.4.tar.xz \
+  80bf925f571da436b35210886cf79f6eb5fa5d6c571316b73568343451f77a19 Python-3.10.4.tar.xz)"
+PYEXT="${CACHE}/pyext-3.10.4"
+[[ -f "${PYEXT}/pyexpat.cpython-310-aarch64-linux-gnu.so" ]] ||
+  "${RECIPE_DIR}/pyext/build-pyext.sh" "${py}" "${PYEXT}"
+mkdir -p "${STAGE}/pyext"
+cp -r "${PYEXT}/xml" "${PYEXT}/pyexpat.cpython-310-aarch64-linux-gnu.so" "${STAGE}/pyext/"
+cp "${PYEXT}/LICENSE-python.txt" "${STAGE}/licenses/Python-PSF.txt"
+cp "${PYEXT}/LICENSE-expat.txt" "${STAGE}/licenses/expat-MIT.txt"
 finish
