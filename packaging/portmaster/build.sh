@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PortMaster, TrimUI edition (PortsMaster/PortMaster-GUI release
 # 2026.12.14-0830, MIT), bundled as is and unpacked on first start.
-ID=portmaster VERSION=2026.12.17
+ID=portmaster VERSION=2026.12.18
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "portmaster: aarch64 only" >&2; exit 0; }
 stage
