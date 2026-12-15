@@ -13,6 +13,10 @@ Apps that the PortalOS project packages itself have a folder here:
 | `grout`, `itchio` | the upstream NextUI pak, unchanged, plus `portal-launch.sh` | app |
 | `audiobookshelf` | launcher only: downloads the upstream pak on first start (no license to redistribute) | app |
 | `retroarch` | launcher for `/RetroArch` of the PortalOS SD image | app |
+| `moonlight` | launcher for the Moonlight client of the TrimUI firmware (`/usr/trimui/apps/moonlight`) | app |
+| `pico8` | launcher (configs from [josegonzalez/minui-pico-8-pak](https://github.com/josegonzalez/minui-pico-8-pak)); PICO-8 itself comes from the user (`/Bios/PICO`) | app |
+| `pocket-controller` | [fnune/pocket-controller](https://github.com/fnune/pocket-controller) upstream binary and assets (AGPL, see `SOURCE.txt`) | app |
+| `portmaster` | [PortsMaster/PortMaster-GUI](https://github.com/PortsMaster/PortMaster-GUI) TrimUI edition, plus what the stock firmware lacks: `xml`/`pyexpat` for its Python (`pyext/build-pyext.sh`, docker toolchain), the PortalOS theme (`theme/`) and `run_port.sh`, which PortalOS uses to start ports | app |
 
 Each folder holds the PortalOS files (`app.json`, scripts) and `build.sh`,
 which downloads the pinned upstream release, checks its SHA-256 and builds
