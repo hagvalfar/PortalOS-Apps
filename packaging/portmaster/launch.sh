@@ -66,6 +66,16 @@ fi
 [ -f "${SD}/System/resources/DejaVuSans.ttf" ] ||
   cp "${RES}/DejaVuSans.ttf" "${SD}/System/resources/DejaVuSans.ttf" 2>/dev/null
 
+# harbourmaster (TrimUI) copies each port script to /Roms/PORTS, but checks
+# os.path.samefile() first, which raises while the copy does not exist yet,
+# so every port install failed. Patched again after each PortMaster update.
+PLAT="${PMC}/pylibs/harbourmaster/platform.py"
+if grep -q 'if not os.path.samefile(port_script, target_file):' "${PLAT}" 2>/dev/null; then
+  echo "patching harbourmaster add_port_script" >&2
+  sed 's/if not os.path.samefile(port_script, target_file):/if not (target_file.exists() and os.path.samefile(port_script, target_file)):/' \
+    "${PLAT}" >"${PLAT}.tmp" && mv "${PLAT}.tmp" "${PLAT}"
+fi
+
 # The stock python 3.10 lacks the xml package and pyexpat, which harbourmaster
 # imports. Both ship in pyext/ and go to the user site-packages of the HOME
 # PortMaster and the ports use (mod_TrimUI.txt), where python finds them.
