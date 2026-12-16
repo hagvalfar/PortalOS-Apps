@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "easyrpg",
+  "version": "0.8.1.1",
+  "type": "app",
+  "name": {
+    "en": "EasyRPG Player (RM 2000/2003)",
+    "de": "EasyRPG Player (RM 2000/2003)"
+  },
+  "description": {
+    "en": "Native standalone RPG Maker 2000 & 2003 player (SDL2, FmMidi, OGG/WAV) with built-in game browser and Game-tab integration. Put games in /Roms/RPG2000/<Game>/ and optional RTP in /Bios/RPGMaker/RTP/{2000,2003}.",
+    "de": "Nativer Standalone-Player für RPG Maker 2000 & 2003 (SDL2, FmMidi, OGG/WAV) mit integriertem Spiel-Browser und Game-Tab-Anbindung. Spiele nach /Roms/RPG2000/<Spiel>/, optionales RTP nach /Bios/RPGMaker/RTP/{2000,2003}."
+  },
+  "author": "EasyRPG Team / PortalOS",
+  "category": "Emulation",
+  "homepage": "https://easyrpg.org",
+  "license": "GPL-3.0-or-later",
+  "app": {
+    "launch": "launch.sh"
+  }
+}

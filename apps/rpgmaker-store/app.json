@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "rpgmaker-store",
+  "version": "1.0.0",
+  "type": "app",
+  "name": {
+    "en": "RPG Maker Game Catalog",
+    "de": "RPG Maker Spiele-Katalog"
+  },
+  "description": {
+    "en": "Browse and download curated RPG Maker XP/VX/Ace (Pokémon fangames & classics) and 40 RPG Maker 2000/2003 classics (20 German + 20 English) directly onto your SD card for mkxp-z and EasyRPG.",
+    "de": "Durchstöbere und lade kuratierte RPG-Maker-XP/VX/Ace-Spiele (Pokémon-Fangames & Klassiker) sowie 40 RPG-Maker-2000/2003-Klassiker (20 Deutsch + 20 Englisch) direkt für mkxp-z & EasyRPG herunter."
+  },
+  "author": "PortalOS",
+  "category": "ROM Management",
+  "homepage": "https://github.com/hagvalfar/PortalOS-Apps",
+  "license": "MIT",
+  "app": {
+    "launch": "launch.sh"
+  },
+  "download": {
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/rpgmaker-store-v1.0.0/rpgmaker-store-1.0.0.zip",
+    "sha256": "f4d8d9d620d5f9d2a830602769bfe9b2cb79c91df2ed6310b4fbecf34ae1e5c9",
+    "size": 107930
+  },
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/rpgmaker-store-v1.0.0/icon-rpgmaker-store.png"
+}
