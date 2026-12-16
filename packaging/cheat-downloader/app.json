@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "cheat-downloader",
+  "version": "1.0.0",
+  "type": "app",
+  "name": {
+    "en": "Cheat Downloader",
+    "de": "Cheat Downloader"
+  },
+  "description": {
+    "en": "Downloads the PSP CWCheat database (cheat.db) over Wi-Fi and enables cheats in PPSSPP.",
+    "de": "Lädt die PSP-CWCheat-Datenbank (cheat.db) per WLAN und aktiviert Cheats in PPSSPP."
+  },
+  "author": "PortalOS",
+  "category": "ROM Management",
+  "homepage": "https://github.com/Saramagrean/CWCheat-Database-Plus-",
+  "license": "MIT",
+  "app": {
+    "launch": "launch.sh"
+  }
+}
