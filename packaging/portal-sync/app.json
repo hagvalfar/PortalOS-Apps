@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "portal-sync",
+  "version": "1.0.0",
+  "type": "app",
+  "name": {
+    "en": "PortalOS Sync",
+    "de": "PortalOS Sync"
+  },
+  "description": {
+    "en": "Sync PSP saves, music, pictures, themes & ROMs between two PortalOS handhelds over Wi-Fi or USB-C (HOST <-> DC), or from a USB drive.",
+    "de": "Synchronisiert PSP-Saves, Musik, Bilder, Themes & ROMs zwischen zwei PortalOS-Geräten per WLAN oder USB-C (HOST <-> DC) sowie von USB-Sticks."
+  },
+  "author": "PortalOS",
+  "category": "Tools",
+  "homepage": "https://github.com/hagvalfar/PortalOS",
+  "license": "MIT",
+  "app": {
+    "launch": "launch.sh"
+  }
+}
