@@ -47,6 +47,7 @@ struct CategoryDef {
   const char* de;
   std::vector<const char*> roots;
   bool default_on;
+  bool rpgmaker_saves_only = false;
 };
 
 const std::vector<CategoryDef>& categories() {
@@ -54,13 +55,40 @@ const std::vector<CategoryDef>& categories() {
       {"saves", "PSP Saves & States", "PSP-Spielstände & States",
        {"PSP/SAVEDATA", "PSP/PPSSPP_STATE", ".config/ppsspp/PSP/SAVEDATA",
         ".config/ppsspp/PSP/PPSSPP_STATE"},
-       true},
-      {"music", "Music", "Musik", {"Music"}, true},
-      {"pictures", "Pictures", "Bilder", {"Pictures"}, true},
-      {"themes", "Themes", "Themes", {"Themes"}, true},
-      {"roms", "PSP Games / ISOs", "PSP-Spiele / ISOs", {"ISO", "PSP/GAME"}, false},
+       true, false},
+      {"rpgmaker_saves", "RPG Maker Saves (XP/VX/2K3)", "RPG Maker Spielstände (XP/VX/2K3)",
+       {"Roms/RPGMaker", "Roms/RPG2000", "Data/home/.local/share"},
+       true, true},
+      {"music", "Music", "Musik", {"Music"}, true, false},
+      {"pictures", "Pictures", "Bilder", {"Pictures"}, true, false},
+      {"themes", "Themes", "Themes", {"Themes"}, true, false},
+      {"roms", "PSP Games / ISOs", "PSP-Spiele / ISOs", {"ISO", "PSP/GAME"}, false, false},
   };
   return kCats;
+}
+
+bool is_rpgmaker_save_file(const std::string& fname, const std::string& rel_s) {
+  std::string low = fname;
+  for (char& ch : low) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  std::string rel_low = rel_s;
+  for (char& ch : rel_low) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  // Never sync game engine Data/*.rxdata / *.rvdata assets
+  if (rel_low.find("/data/") != std::string::npos) return false;
+  auto ends_with = [](const std::string& s, const char* suf) {
+    const size_t n = std::strlen(suf);
+    return s.size() >= n && s.compare(s.size() - n, n, suf) == 0;
+  };
+  if (ends_with(low, ".lsd") || ends_with(low, ".rvdata") || ends_with(low, ".rvdata2") ||
+      ends_with(low, ".rpgsave") || ends_with(low, ".sav")) {
+    return true;
+  }
+  if (ends_with(low, ".rxdata")) {
+    if (low.rfind("save", 0) == 0 || low.rfind("game", 0) == 0 ||
+        rel_low.find("data/home/.local/share/") != std::string::npos) {
+      return true;
+    }
+  }
+  return false;
 }
 
 std::string url_encode(const std::string& s) {
@@ -178,6 +206,7 @@ std::vector<FileEntry> scan_categories(const std::string& sd_root,
           if (ec) continue;
           std::string rel_s = rel.generic_string();
           if (!is_safe_relpath(rel_s)) continue;
+          if (c.rpgmaker_saves_only && !is_rpgmaker_save_file(fname, rel_s)) continue;
           out.push_back({std::move(rel_s), static_cast<uint64_t>(st.st_size),
                          static_cast<int64_t>(st.st_mtime)});
         }

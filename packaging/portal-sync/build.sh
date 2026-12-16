@@ -2,7 +2,7 @@
 # PortalOS Sync: native SDL2 + SDL2_ttf device-to-device & USB sync app.
 # Built with the TG5040 toolchain (glibc <= 2.28) so the single aarch64 binary
 # runs on both Trimui Smart Pro (TG5040) and Trimui Smart Pro S (TG5050).
-ID=portal-sync VERSION=1.0.0
+ID=portal-sync VERSION=1.1.0
 source "$(dirname "$0")/../common.sh"
 
 stage
