@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "ppsspp-profiles",
+  "version": "1.0.0",
+  "type": "app",
+  "name": {
+    "en": "PPSSPP Game Profiles",
+    "de": "PPSSPP Spiele-Profile"
+  },
+  "description": {
+    "en": "Downloads curated per-game PPSSPP performance configs for heavy PSP titles (God of War, Gran Turismo, GTA, Tekken, WipEout & more) without overwriting existing configs.",
+    "de": "Lädt kuratierte PPSSPP-Performance-Profile für anspruchsvolle PSP-Spiele (God of War, Gran Turismo, GTA, Tekken, WipEout u. a.), ohne bestehende Configs zu überschreiben."
+  },
+  "author": "PortalOS / cobaltgit",
+  "category": "ROM Management",
+  "homepage": "https://github.com/cobaltgit/TSP-PPSSPP",
+  "license": "MIT",
+  "app": {
+    "launch": "launch.sh"
+  }
+}
