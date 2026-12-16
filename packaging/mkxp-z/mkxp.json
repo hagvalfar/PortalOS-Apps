@@ -1,0 +1,19 @@
+{
+    "fullscreen": true,
+    "fixedAspectRatio": true,
+    "smoothScaling": 0,
+    "smoothScalingDown": 0,
+    "bitmapSmoothScaling": 0,
+    "vsync": true,
+    "pathCache": true,
+    "allowSymlinks": true,
+    "fontHeightReporting": 1,
+    "fontOutlineCrop": false,
+    "SESourceCount": 16,
+    "RTP": [
+        "/mnt/SDCARD/Bios/RPGMaker/RTP",
+        "/mnt/SDCARD/Bios/RPGMaker/RTP/XP",
+        "/mnt/SDCARD/Bios/RPGMaker/RTP/VX",
+        "/mnt/SDCARD/Bios/RPGMaker/RTP/VXAce"
+    ]
+}
