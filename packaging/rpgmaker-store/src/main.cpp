@@ -1,8 +1,11 @@
-// PortalOS RPG Maker Game Catalog (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
-// Supports RPG Maker XP/VX/Ace (mkxp-z) + RPG Maker 2000/2003 (EasyRPG, DE & EN)
+// PortalOS RPG Maker Game Catalog v1.1.0 (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
+// - Downloads & extracts on SD card (never /tmp RAM!) with CA bundle & live progress bar
+// - Direct-DL filter toggle (SELECT) + clear [PC / MTP] guidance for external hosters
 
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_ttf.h>
+
+#include <sys/stat.h>
 
 #include <algorithm>
 #include <atomic>
@@ -53,7 +56,6 @@ std::string json_extract_str(const std::string& obj, const std::string& key) {
     if (obj[pos] == '\\' && pos + 1 < obj.size()) {
       char c = obj[++pos];
       if (c == 'n') out.push_back(' ');
-      else if (c == '"' || c == '\\' || c == '/') out.push_back(c);
       else out.push_back(c);
     } else {
       out.push_back(obj[pos]);
@@ -145,6 +147,12 @@ std::string shell_quote(const std::string& s) {
   return out;
 }
 
+uint64_t file_size_bytes(const std::string& path) {
+  struct stat st {};
+  if (stat(path.c_str(), &st) != 0) return 0;
+  return st.st_size > 0 ? static_cast<uint64_t>(st.st_size) : 0;
+}
+
 void write_port_stub(const std::string& sd, const GameItem& g) {
   const fs::path ports_dir = fs::path(sd) / "Data" / "ports";
   std::error_code ec;
@@ -225,30 +233,35 @@ int main() {
   TTF_Font* f_item = open_font(sd, 22);
   TTF_Font* f_small = open_font(sd, 17);
 
-  auto load_all = [&]() {
-    std::vector<GameItem> all;
+  std::vector<GameItem> all_games;
+  {
     auto xp = parse_catalog_file(app_dir + "/rpgmaker-xp-catalog.json");
     auto r2 = parse_catalog_file(app_dir + "/rpgmaker-2k-catalog.json");
-    all.insert(all.end(), xp.begin(), xp.end());
-    all.insert(all.end(), r2.begin(), r2.end());
-    return all;
-  };
-  std::vector<GameItem> all_games = load_all();
+    all_games.insert(all_games.end(), xp.begin(), xp.end());
+    all_games.insert(all_games.end(), r2.begin(), r2.end());
+  }
 
   int tab = 0;  // 0=XP/VX/Ace, 1=RM2k DE, 2=RM2k EN
+  bool direct_only = false;
   int cursor = 0;
   int scroll = 0;
   std::string modal_title, modal_body;
   bool modal_open = false;
 
+  // Live download & extract progress state
   std::atomic<bool> busy{false};
+  std::atomic<int> dl_phase{0};  // 0=idle, 1=downloading, 2=extracting
+  std::atomic<uint64_t> dl_total_bytes{0};
+  std::string dl_zip_path;
   std::mutex status_mtx;
   std::string status_msg;
+  std::string dl_title;
   std::thread worker;
 
   auto filtered = [&]() {
     std::vector<const GameItem*> out;
     for (const auto& g : all_games) {
+      if (direct_only && g.download_url.empty()) continue;
       if (tab == 0 && !is_rm2k(g)) out.push_back(&g);
       else if (tab == 1 && is_rm2k(g) && g.lang == "de") out.push_back(&g);
       else if (tab == 2 && is_rm2k(g) && g.lang == "en") out.push_back(&g);
@@ -261,52 +274,100 @@ int main() {
     if (g.download_url.empty()) {
       modal_title = g.title;
       modal_body = std::string(tr(
-          "This game is hosted externally (e.g. MEGA / MediaFire / EeveeExpo).\n\nDownload on PC from:\n",
-          "Dieses Spiel liegt bei einem externen Hoster (z. B. MEGA / MediaFire / EeveeExpo).\n\nAm PC laden von:\n"))
+          "This title is hosted externally (MEGA / MediaFire / EeveeExpo / RMArchiv),\n"
+          "which does not allow direct downloads without a browser.\n\n"
+          "1. Download the game on your PC or phone from:\n   ",
+          "Dieser Titel liegt bei einem externen Hoster (MEGA / MediaFire / EeveeExpo / RMArchiv),\n"
+          "der keinen Direkt-Download ohne Browser erlaubt.\n\n"
+          "1. Lade das Spiel am PC oder Handy von:\n   "))
           + g.homepage + "\n\n"
-          + tr("Then copy via MTP to:\n", "Dann per MTP kopieren nach:\n")
-          + game_install_dir(sd, g).string();
+          + tr("2. Connect this handheld via USB (MTP) and copy the unpacked folder to:\n   ",
+               "2. Verbinde das Gerät per USB (MTP) und kopiere den entpackten Ordner nach:\n   ")
+          + game_install_dir(sd, g).string()
+          + tr("\n\nTip: Press SELECT in the list to show only 1-click Direct Downloads!",
+               "\n\nTipp: Drücke SELECT in der Liste, um nur 1-Klick-Direkt-Downloads zu sehen!");
       modal_open = true;
       return;
     }
     if (worker.joinable()) worker.join();
+
+    // Always stage on SD card (never /tmp RAM!) so large 300–700 MB games never OOM.
+    const std::string tmp_root = sd + "/PortalOS/.tmp_rpgm";
+    dl_zip_path = tmp_root + "/download.zip";
+    const std::string tmp_ext = tmp_root + "/extract";
+    dl_total_bytes.store(static_cast<uint64_t>(std::max(1, g.size_mb)) * 1024ULL * 1024ULL);
+    dl_phase.store(1);
     busy.store(true);
     {
       std::lock_guard<std::mutex> lk(status_mtx);
-      status_msg = std::string(tr("Downloading ", "Lade herunter: ")) + g.title + "...";
+      dl_title = g.title;
+      status_msg = std::string(tr("Downloading: ", "Lade herunter: ")) + g.title;
     }
+
     GameItem copy = g;
-    worker = std::thread([&, copy]() {
-      const std::string tmp_zip = "/tmp/portal_rpgm_dl.zip";
-      const std::string tmp_ext = "/tmp/portal_rpgm_ext";
-      std::string cmd = "rm -rf " + tmp_zip + " " + tmp_ext + " && curl -fL --retry 2 -o " + tmp_zip + " " + shell_quote(copy.download_url);
+    worker = std::thread([&, copy, tmp_root, tmp_ext]() {
+      const std::string cacert = sd + "/PortalOS/certs/cacert.pem";
+      std::string ca_arg;
+      if (file_size_bytes(cacert) > 0) ca_arg = " --cacert " + shell_quote(cacert);
+
+      std::string prep = "rm -rf " + shell_quote(tmp_root) + " && mkdir -p " + shell_quote(tmp_root);
+      std::system(prep.c_str());
+
+      // Probe exact Content-Length if available
+      {
+        std::string head_cmd = "curl -fsSIL --connect-timeout 12" + ca_arg + " " +
+                               shell_quote(copy.download_url) +
+                               " 2>/dev/null | grep -i '^content-length:' | tail -n 1 | awk '{print $2}' | tr -d '\\r\\n'";
+        if (FILE* p = popen(head_cmd.c_str(), "r")) {
+          char buf[64] = {};
+          if (std::fgets(buf, sizeof(buf), p)) {
+            uint64_t cl = std::strtoull(buf, nullptr, 10);
+            if (cl > 100000) dl_total_bytes.store(cl);
+          }
+          pclose(p);
+        }
+      }
+
+      std::string cmd = "curl -fL --retry 2 --connect-timeout 20 --speed-time 30 --speed-limit 1024" +
+                        ca_arg + " -o " + shell_quote(dl_zip_path) + " " + shell_quote(copy.download_url);
+      std::fprintf(stderr, "[rpgmaker-store] Running: %s\n", cmd.c_str());
       int rc = std::system(cmd.c_str());
-      if (rc == 0) {
+      std::string err_reason;
+      if (rc != 0) {
+        err_reason = std::string("curl exit ") + std::to_string(rc);
+      } else {
+        dl_phase.store(2);
         {
           std::lock_guard<std::mutex> lk(status_mtx);
-          status_msg = std::string(tr("Extracting ", "Entpacke: ")) + copy.title + "...";
+          status_msg = std::string(tr("Extracting: ", "Entpacke: ")) + copy.title + "...";
         }
         const fs::path dst = game_install_dir(sd, copy);
-        std::string ucmd = "mkdir -p " + tmp_ext + " " + shell_quote(dst.string()) +
-                           " && unzip -oq " + tmp_zip + " -d " + tmp_ext;
+        std::string ucmd = "mkdir -p " + shell_quote(tmp_ext) + " " + shell_quote(dst.string()) +
+                           " && unzip -oq " + shell_quote(dl_zip_path) + " -d " + shell_quote(tmp_ext);
         rc = std::system(ucmd.c_str());
-        if (rc == 0) {
-          // Flatten single top-level directory if present
+        if (rc != 0) {
+          err_reason = std::string("unzip exit ") + std::to_string(rc);
+        } else {
           std::error_code ec;
           std::vector<fs::path> entries;
           for (const auto& e : fs::directory_iterator(tmp_ext, ec)) entries.push_back(e.path());
           fs::path src = (entries.size() == 1 && fs::is_directory(entries[0], ec)) ? entries[0] : fs::path(tmp_ext);
           std::string mcmd = "cp -a " + shell_quote(src.string()) + "/. " + shell_quote(dst.string()) + "/";
           rc = std::system(mcmd.c_str());
-          if (rc == 0) write_port_stub(sd, copy);
+          if (rc == 0) {
+            write_port_stub(sd, copy);
+          } else {
+            err_reason = std::string("copy exit ") + std::to_string(rc);
+          }
         }
       }
-      std::system(("rm -rf " + tmp_zip + " " + tmp_ext).c_str());
+      std::system(("rm -rf " + shell_quote(tmp_root)).c_str());
+      dl_phase.store(0);
       {
         std::lock_guard<std::mutex> lk(status_mtx);
         status_msg = (rc == 0)
             ? (std::string(tr("Installed! Now in Game tab: ", "Installiert! Jetzt im Game-Tab: ")) + copy.title)
-            : std::string(tr("Download or extract failed (check Wi-Fi / SD space).", "Download oder Entpacken fehlgeschlagen (WLAN / Speicher prüfen)."));
+            : (std::string(tr("Failed (", "Fehlgeschlagen (")) + err_reason + tr(") — check Wi-Fi & SD space.", ") — WLAN & SD-Speicher prüfen."));
       }
       busy.store(false);
     });
@@ -321,7 +382,7 @@ int main() {
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
       if (ev.type == SDL_QUIT) running = false;
-      bool up = false, down = false, l1 = false, r1 = false, ok = false, back = false, del = false;
+      bool up = false, down = false, l1 = false, r1 = false, ok = false, back = false, del = false, sel_btn = false;
       if (ev.type == SDL_KEYDOWN) {
         switch (ev.key.keysym.sym) {
           case SDLK_UP: up = true; break;
@@ -331,6 +392,7 @@ int main() {
           case SDLK_RETURN: case SDLK_SPACE: ok = true; break;
           case SDLK_ESCAPE: case SDLK_BACKSPACE: back = true; break;
           case SDLK_x: del = true; break;
+          case SDLK_TAB: sel_btn = true; break;
           default: break;
         }
       } else if (ev.type == SDL_CONTROLLERBUTTONDOWN) {
@@ -342,6 +404,7 @@ int main() {
           case SDL_CONTROLLER_BUTTON_A: ok = true; break;
           case SDL_CONTROLLER_BUTTON_B: case SDL_CONTROLLER_BUTTON_START: back = true; break;
           case SDL_CONTROLLER_BUTTON_X: del = true; break;
+          case SDL_CONTROLLER_BUTTON_BACK: sel_btn = true; break;
           default: break;
         }
       }
@@ -351,6 +414,7 @@ int main() {
       }
       if (back && !busy.load()) running = false;
       if (busy.load()) continue;
+      if (sel_btn) { direct_only = !direct_only; cursor = 0; scroll = 0; }
       if (l1) { tab = (tab + 2) % 3; cursor = 0; scroll = 0; }
       if (r1) { tab = (tab + 1) % 3; cursor = 0; scroll = 0; }
       if (up && !list.empty()) cursor = (cursor - 1 + static_cast<int>(list.size())) % static_cast<int>(list.size());
@@ -372,16 +436,21 @@ int main() {
     // Render
     draw_rect(ren, 0, 0, 1280, 720, {12, 16, 26, 255});
     draw_rect(ren, 0, 0, 1280, 74, {18, 26, 44, 255});
-    draw_text(ren, f_title, tr("RPG Maker Game Catalog", "RPG Maker Spiele-Katalog"), 32, 18, {240, 246, 255, 255});
+    draw_text(ren, f_title, tr("RPG Maker Catalog", "RPG Maker Katalog"), 28, 18, {240, 246, 255, 255});
 
     // Tabs
     const char* tab_names[3] = {"RM XP / VX / Ace", "RM 2000/2003 (DE)", "RM 2000/2003 (EN)"};
     for (int i = 0; i < 3; ++i) {
-      const int tx = 480 + i * 255;
+      const int tx = 380 + i * 226;
       SDL_Color bg = (i == tab) ? SDL_Color{56, 132, 235, 255} : SDL_Color{28, 38, 60, 255};
-      draw_rect(ren, tx, 16, 240, 42, bg);
-      draw_text(ren, f_small, tab_names[i], tx + 16, 26, {245, 248, 255, 255});
+      draw_rect(ren, tx, 16, 214, 42, bg);
+      draw_text(ren, f_small, tab_names[i], tx + 14, 26, {245, 248, 255, 255});
     }
+    // Filter badge
+    SDL_Color fbg = direct_only ? SDL_Color{16, 145, 108, 255} : SDL_Color{34, 44, 68, 255};
+    draw_rect(ren, 1068, 16, 188, 42, fbg);
+    draw_text(ren, f_small, direct_only ? tr("Filter: Direct DL", "Filter: Direkt-DL") : tr("Filter: All Games", "Filter: Alle"),
+              1082, 26, {245, 248, 255, 255});
 
     // Left list
     draw_rect(ren, 28, 92, 740, 560, {18, 24, 38, 255});
@@ -393,10 +462,10 @@ int main() {
       if (sel) draw_rect(ren, 36, ry, 724, 48, {46, 98, 178, 255});
       draw_text(ren, f_item, g.title, 50, ry + 10, {245, 248, 255, 255});
       std::string badge = is_installed(sd, g) ? tr("[Installed]", "[Installiert]")
-                        : (!g.download_url.empty() ? tr("[Direct DL]", "[Direkt-DL]") : "[Web]");
+                        : (!g.download_url.empty() ? tr("[Direct DL]", "[Direkt-DL]") : "[PC / MTP]");
       SDL_Color bc = is_installed(sd, g) ? SDL_Color{74, 222, 128, 255}
-                   : (!g.download_url.empty() ? SDL_Color{125, 211, 252, 255} : SDL_Color{180, 190, 210, 255});
-      draw_text(ren, f_small, badge, 618, ry + 14, bc);
+                   : (!g.download_url.empty() ? SDL_Color{125, 211, 252, 255} : SDL_Color{170, 180, 200, 255});
+      draw_text(ren, f_small, badge, 616, ry + 14, bc);
     }
 
     // Right details panel
@@ -408,30 +477,71 @@ int main() {
       draw_text(ren, f_small, meta, 810, 196, {140, 190, 245, 255}, 420);
       draw_text(ren, f_item, g_de ? g.desc_de : g.desc_en, 810, 246, {220, 228, 240, 255}, 420);
       std::string hint = !g.download_url.empty()
-          ? tr("Press A to download & install directly.", "Drücke A zum direkten Herunterladen & Installieren.")
-          : tr("Press A to view official download link.", "Drücke A für den offiziellen Download-Link.");
+          ? tr("Press A to download & install directly on SD.", "Drücke A zum direkten Herunterladen & Installieren.")
+          : tr("External host (PC / MTP). Press A for link & folder.", "Externer Hoster (PC / MTP). Drücke A für Link & Ordner.");
       draw_text(ren, f_small, hint, 810, 560, {125, 211, 252, 255}, 420);
     }
 
-    // Status bar
+    // Bottom status bar
     draw_rect(ren, 0, 666, 1280, 54, {16, 22, 36, 255});
     {
       std::lock_guard<std::mutex> lk(status_mtx);
       if (!status_msg.empty()) {
         draw_text(ren, f_small, status_msg, 32, 682, {134, 239, 172, 255});
       } else {
-        draw_text(ren, f_small, tr("A: Install / Info   •   X: Remove   •   L1/R1: Category   •   B: Exit",
-                                   "A: Installieren / Info   •   X: Entfernen   •   L1/R1: Kategorie   •   B: Beenden"),
+        draw_text(ren, f_small, tr("A: Install / Info  •  X: Remove  •  L1/R1: Tab  •  SELECT: Direct-DL Filter  •  B: Exit",
+                                   "A: Installieren / Info  •  X: Entfernen  •  L1/R1: Tab  •  SELECT: Direkt-DL Filter  •  B: Beenden"),
                   32, 682, {175, 190, 215, 255});
       }
     }
 
+    // Live Download / Extract Progress Overlay
+    if (busy.load()) {
+      draw_rect(ren, 0, 0, 1280, 720, {0, 0, 0, 190});
+      draw_rect(ren, 220, 210, 840, 300, {20, 28, 46, 255});
+      std::string cur_title;
+      {
+        std::lock_guard<std::mutex> lk(status_mtx);
+        cur_title = dl_title;
+      }
+      const int phase = dl_phase.load();
+      draw_text(ren, f_title,
+                phase == 2 ? tr("Extracting Game...", "Entpacke Spiel...")
+                           : tr("Downloading Game...", "Lade Spiel herunter..."),
+                260, 240, {255, 255, 255, 255});
+      draw_text(ren, f_item, cur_title, 260, 290, {150, 210, 255, 255}, 760);
+
+      // Progress bar
+      const int bx = 260, by = 355, bw = 760, bh = 28;
+      draw_rect(ren, bx, by, bw, bh, {34, 46, 72, 255});
+      if (phase == 1) {
+        const uint64_t got = file_size_bytes(dl_zip_path);
+        const uint64_t tot = std::max<uint64_t>(1, dl_total_bytes.load());
+        const double frac = std::min(1.0, static_cast<double>(got) / static_cast<double>(tot));
+        draw_rect(ren, bx, by, std::max(8, static_cast<int>(bw * frac)), bh, {64, 168, 255, 255});
+        char pbuf[128];
+        std::snprintf(pbuf, sizeof(pbuf), "%.1f MB / %.1f MB  (%d%%)",
+                      got / (1024.0 * 1024.0), tot / (1024.0 * 1024.0), static_cast<int>(frac * 100.0));
+        draw_text(ren, f_item, pbuf, 260, 404, {225, 236, 250, 255});
+      } else {
+        // Animated extraction sweep
+        const int sweep_w = 220;
+        const int pos = static_cast<int>((SDL_GetTicks() / 5) % (bw - sweep_w));
+        draw_rect(ren, bx + pos, by, sweep_w, bh, {74, 222, 128, 255});
+        draw_text(ren, f_item, tr("Unpacking ZIP to SD card — please wait...",
+                                  "Entpacke ZIP auf die SD-Karte — bitte warten..."),
+                  260, 404, {225, 236, 250, 255});
+      }
+      draw_text(ren, f_small, tr("Do not power off while installing.", "Gerät während der Installation nicht ausschalten."),
+                260, 462, {160, 175, 200, 255});
+    }
+
     if (modal_open) {
-      draw_rect(ren, 0, 0, 1280, 720, {0, 0, 0, 180});
-      draw_rect(ren, 190, 150, 900, 420, {22, 30, 48, 255});
-      draw_text(ren, f_title, modal_title, 224, 178, {255, 255, 255, 255}, 832);
-      draw_text(ren, f_item, modal_body, 224, 246, {215, 226, 244, 255}, 832);
-      draw_text(ren, f_small, tr("Press A or B to close", "Drücke A oder B zum Schließen"), 224, 520, {125, 211, 252, 255});
+      draw_rect(ren, 0, 0, 1280, 720, {0, 0, 0, 190});
+      draw_rect(ren, 170, 130, 940, 460, {22, 30, 48, 255});
+      draw_text(ren, f_title, modal_title, 206, 160, {255, 255, 255, 255}, 868);
+      draw_text(ren, f_item, modal_body, 206, 222, {215, 226, 244, 255}, 868);
+      draw_text(ren, f_small, tr("Press A or B to close", "Drücke A oder B zum Schließen"), 206, 544, {125, 211, 252, 255});
     }
 
     SDL_RenderPresent(ren);
