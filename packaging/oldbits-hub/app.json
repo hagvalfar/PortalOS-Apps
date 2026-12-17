@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "oldbits-hub",
+  "version": "1.0.0",
+  "type": "app",
+  "name": {
+    "en": "OldBits Hub",
+    "de": "OldBits Hub"
+  },
+  "description": {
+    "en": "Catalog and launcher for the native ports and recompilations of oldbits.net. On first start this app downloads the current OldBits Hub from oldbits.net (Wi-Fi needed, checked with its SHA-256) into /Data/ports; afterwards it is also in the Game tab and in JukaHub. Games go to /Data/oldbits. Most games need files from your own copy.",
+    "de": "Katalog und Starter für die nativen Ports und Recompilations von oldbits.net. Beim ersten Start lädt diese App den aktuellen OldBits Hub von oldbits.net (WLAN nötig, per SHA-256 geprüft) nach /Data/ports; danach steht er auch im Game-Tab und in JukaHub. Spiele landen in /Data/oldbits. Die meisten Spiele brauchen Dateien aus deiner eigenen Kopie."
+  },
+  "author": "OldBits (hub) / PortalOS (installer)",
+  "category": "Games",
+  "homepage": "https://oldbits.net",
+  "license": "Installer: MIT. OldBits Hub: proprietary, downloaded from oldbits.net, not included.",
+  "app": {
+    "launch": "launch.sh"
+  }
+}
