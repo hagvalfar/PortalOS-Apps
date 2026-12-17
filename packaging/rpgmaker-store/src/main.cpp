@@ -401,9 +401,13 @@ int main() {
           case SDL_CONTROLLER_BUTTON_DPAD_DOWN: down = true; break;
           case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: case SDL_CONTROLLER_BUTTON_DPAD_LEFT: l1 = true; break;
           case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: r1 = true; break;
-          case SDL_CONTROLLER_BUTTON_A: ok = true; break;
-          case SDL_CONTROLLER_BUTTON_B: case SDL_CONTROLLER_BUTTON_START: back = true; break;
-          case SDL_CONTROLLER_BUTTON_X: del = true; break;
+          // Trimui Nintendo-style physical labels on Xbox-positional SDL mapping:
+          // East (SDL_CONTROLLER_BUTTON_B) = physical A (Confirm / Download)
+          // South (SDL_CONTROLLER_BUTTON_A) = physical B (Cancel / Exit)
+          // North (SDL_CONTROLLER_BUTTON_Y) = physical X (Remove)
+          case SDL_CONTROLLER_BUTTON_B: ok = true; break;
+          case SDL_CONTROLLER_BUTTON_A: case SDL_CONTROLLER_BUTTON_START: back = true; break;
+          case SDL_CONTROLLER_BUTTON_Y: del = true; break;
           case SDL_CONTROLLER_BUTTON_BACK: sel_btn = true; break;
           default: break;
         }
