@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-ID=jukahub VERSION=1.0.0
+ID=jukahub VERSION=1.0.0.1  # 1.0.0 + PortalOS revision 1: app bridge
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "jukahub: aarch64 only" >&2; exit 0; }
 
@@ -39,7 +39,7 @@ assert marker in s, "Expected KEEPERS marker not found in JukaHub launch.sh"
 s = s.replace(
     marker,
     '# PortalOS: never launch stock Trimui MainUI after JukaHub exits\n'
-    'if [ -n "${PORTAL_SDCARD:-}" ] || [ -x /mnt/SDCARD/PortalOS/portalos ]; then\n'
+    'if [ -n "${PORTAL_SDCARD:-}" ] || [ -f /mnt/SDCARD/PortalOS/runportal.sh ]; then\n'
     '    rm -f /mnt/SDCARD/System/starts/jukahub-autostart.sh 2>/dev/null || true\n'
     '    exit 0\n'
     'fi\n'
@@ -52,7 +52,7 @@ usb_marker = 'if [ "${JUKAHUB_HOST:-}" = nextui ] || [ -n "${SHARED_USERDATA_PAT
 if usb_marker in s:
     s = s.replace(
         usb_marker,
-        'if [ "${JUKAHUB_HOST:-}" = nextui ] || [ -n "${SHARED_USERDATA_PATH:-}" ] || [ -n "${PORTAL_SDCARD:-}" ] || [ -x /mnt/SDCARD/PortalOS/portalos ]; then',
+        'if [ "${JUKAHUB_HOST:-}" = nextui ] || [ -n "${SHARED_USERDATA_PATH:-}" ] || [ -n "${PORTAL_SDCARD:-}" ] || [ -f /mnt/SDCARD/PortalOS/runportal.sh ]; then',
         1,
     )
 
@@ -61,10 +61,18 @@ ca_marker = 'elif [ -r /mnt/SDCARD/System/etc/ssl/certs/ca-certificates.crt ]; t
 if ca_marker in s:
     s = s.replace(
         ca_marker,
-        'elif [ -r /mnt/SDCARD/PortalOS/assets/certs/cacert.pem ]; then\n'
-        '        SSL_CERT_FILE=/mnt/SDCARD/PortalOS/assets/certs/cacert.pem\n    ' + ca_marker,
+        'elif [ -r /mnt/SDCARD/PortalOS/certs/cacert.pem ]; then\n'
+        '        SSL_CERT_FILE=/mnt/SDCARD/PortalOS/certs/cacert.pem\n    ' + ca_marker,
         1,
     )
+
+# 4. Show PortalOS apps in JukaHub's Apps screen (portalos-bridge.sh)
+first_nl = s.index("\n") + 1
+s = (s[:first_nl] +
+     '# PortalOS: link the PortalOS apps into Apps/ for JukaHub (portalos-bridge.sh)\n'
+     'if [ -n "${PORTAL_SDCARD:-}" ] && [ -f "$(dirname "$0")/portalos-bridge.sh" ]; then\n'
+     '    sh "$(dirname "$0")/portalos-bridge.sh" sync </dev/null >/dev/null 2>&1 || true\n'
+     'fi\n' + s[first_nl:])
 
 open(p, "w", encoding="utf-8", newline="\n").write(s)
 PY

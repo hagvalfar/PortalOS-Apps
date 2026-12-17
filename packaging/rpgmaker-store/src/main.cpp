@@ -1,4 +1,4 @@
-// PortalOS RPG Maker Game Catalog v1.1.0 (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
+// PortalOS RPG Maker Game Catalog v1.2.3 (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
 // - Downloads & extracts on SD card (never /tmp RAM!) with CA bundle & live progress bar
 // - Direct-DL filter toggle (SELECT) + clear [PC / MTP] guidance for external hosters
 
@@ -23,6 +23,8 @@
 #include <vector>
 
 #include <zlib.h>
+
+#include "zip_extract.hpp"
 
 namespace fs = std::filesystem;
 
@@ -143,138 +145,6 @@ bool is_installed(const std::string& sd, const GameItem& g) {
   return !ec && it != fs::directory_iterator();
 }
 
-uint16_t read_u16_le(const uint8_t* p) {
-  return static_cast<uint16_t>(p[0] | (static_cast<uint16_t>(p[1]) << 8));
-}
-
-uint32_t read_u32_le(const uint8_t* p) {
-  return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
-         (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
-}
-
-bool extract_zip_native(const std::string& zip_path, const fs::path& dst_dir, std::string& err) {
-  std::ifstream in(zip_path, std::ios::binary | std::ios::ate);
-  if (!in.is_open()) { err = "cannot open zip"; return false; }
-  const std::streamoff file_size = in.tellg();
-  if (file_size < 22) { err = "zip too small"; return false; }
-
-  const std::streamoff tail_len = std::min<std::streamoff>(file_size, 65557);
-  std::vector<uint8_t> tail(static_cast<size_t>(tail_len));
-  in.seekg(file_size - tail_len, std::ios::beg);
-  in.read(reinterpret_cast<char*>(tail.data()), tail_len);
-  if (!in) { err = "zip read error"; return false; }
-
-  std::streamoff eocd_pos = -1;
-  for (std::streamoff i = tail_len - 22; i >= 0; --i) {
-    if (read_u32_le(&tail[static_cast<size_t>(i)]) == 0x06054b50u) { eocd_pos = i; break; }
-  }
-  if (eocd_pos < 0) { err = "invalid zip (no EOCD)"; return false; }
-
-  const uint8_t* eocd = &tail[static_cast<size_t>(eocd_pos)];
-  const uint32_t cd_size = read_u32_le(eocd + 12);
-  const uint32_t cd_offset = read_u32_le(eocd + 16);
-  if (static_cast<std::streamoff>(cd_offset) + static_cast<std::streamoff>(cd_size) > file_size) {
-    err = "corrupt zip directory";
-    return false;
-  }
-
-  std::vector<uint8_t> cd(cd_size);
-  in.seekg(cd_offset, std::ios::beg);
-  in.read(reinterpret_cast<char*>(cd.data()), cd_size);
-  if (!in) { err = "cannot read zip directory"; return false; }
-
-  std::error_code ec;
-  fs::create_directories(dst_dir, ec);
-  std::vector<uint8_t> in_buf(65536), out_buf(65536);
-
-  size_t pos = 0;
-  int count = 0;
-  while (pos + 46 <= cd.size()) {
-    if (read_u32_le(&cd[pos]) != 0x02014b50u) { err = "bad CD signature"; return false; }
-    const uint16_t method = read_u16_le(&cd[pos + 10]);
-    const uint32_t comp_size = read_u32_le(&cd[pos + 20]);
-    const uint32_t uncomp_size = read_u32_le(&cd[pos + 24]);
-    const uint16_t name_len = read_u16_le(&cd[pos + 28]);
-    const uint16_t extra_len = read_u16_le(&cd[pos + 30]);
-    const uint16_t comment_len = read_u16_le(&cd[pos + 32]);
-    const uint32_t local_offset = read_u32_le(&cd[pos + 42]);
-    if (pos + 46 + name_len + extra_len + comment_len > cd.size()) { err = "truncated CD"; return false; }
-    std::string name(reinterpret_cast<const char*>(&cd[pos + 46]), name_len);
-    pos += 46 + name_len + extra_len + comment_len;
-
-    // Sanitize path (replace backslashes, strip leading slashes, skip "..")
-    for (char& c : name) if (c == '\\') c = '/';
-    while (!name.empty() && name.front() == '/') name.erase(name.begin());
-    if (name.empty() || name.find("..") != std::string::npos) continue;
-
-    const fs::path out_path = dst_dir / name;
-    if (name.back() == '/') {
-      fs::create_directories(out_path, ec);
-      continue;
-    }
-    if (out_path.has_parent_path()) fs::create_directories(out_path.parent_path(), ec);
-
-    uint8_t lfh[30];
-    in.seekg(local_offset, std::ios::beg);
-    in.read(reinterpret_cast<char*>(lfh), sizeof(lfh));
-    if (!in || read_u32_le(lfh) != 0x04034b50u) { err = "bad LFH"; return false; }
-    const uint16_t l_name = read_u16_le(lfh + 26);
-    const uint16_t l_extra = read_u16_le(lfh + 28);
-    in.seekg(static_cast<std::streamoff>(local_offset) + 30 + l_name + l_extra, std::ios::beg);
-
-    std::ofstream out(out_path, std::ios::binary | std::ios::trunc);
-    if (!out.is_open()) { err = "write open failed (SD full?)"; return false; }
-
-    if (method == 0) {
-      uint32_t rem = comp_size;
-      while (rem > 0) {
-        const size_t chunk = std::min<size_t>(rem, in_buf.size());
-        in.read(reinterpret_cast<char*>(in_buf.data()), static_cast<std::streamsize>(chunk));
-        if (!in) { err = "unexpected EOF"; return false; }
-        out.write(reinterpret_cast<const char*>(in_buf.data()), static_cast<std::streamsize>(chunk));
-        if (!out) { err = "SD write failed"; return false; }
-        rem -= static_cast<uint32_t>(chunk);
-      }
-    } else if (method == 8) {
-      z_stream zs{};
-      if (inflateInit2(&zs, -MAX_WBITS) != Z_OK) { err = "zlib init failed"; return false; }
-      uint32_t rem = comp_size;
-      int zrc = Z_OK;
-      while (rem > 0 && zrc != Z_STREAM_END) {
-        const size_t chunk = std::min<size_t>(rem, in_buf.size());
-        in.read(reinterpret_cast<char*>(in_buf.data()), static_cast<std::streamsize>(chunk));
-        if (!in) { inflateEnd(&zs); err = "unexpected EOF"; return false; }
-        rem -= static_cast<uint32_t>(chunk);
-        zs.next_in = in_buf.data();
-        zs.avail_in = static_cast<uInt>(chunk);
-        do {
-          zs.next_out = out_buf.data();
-          zs.avail_out = static_cast<uInt>(out_buf.size());
-          zrc = inflate(&zs, Z_NO_FLUSH);
-          if (zrc != Z_OK && zrc != Z_STREAM_END && zrc != Z_BUF_ERROR) {
-            inflateEnd(&zs);
-            err = "inflate failed";
-            return false;
-          }
-          const size_t have = out_buf.size() - zs.avail_out;
-          if (have > 0) {
-            out.write(reinterpret_cast<const char*>(out_buf.data()), static_cast<std::streamsize>(have));
-            if (!out) { inflateEnd(&zs); err = "SD write failed"; return false; }
-          }
-        } while (zs.avail_out == 0);
-      }
-      inflateEnd(&zs);
-      if (zrc != Z_STREAM_END && uncomp_size > 0) { err = "incomplete zip"; return false; }
-    } else {
-      err = "unsupported zip method";
-      return false;
-    }
-    ++count;
-  }
-  if (count == 0) { err = "empty zip"; return false; }
-  return true;
-}
-
 std::string shell_quote(const std::string& s) {
   std::string out = "'";
   for (char c : s) {
@@ -390,6 +260,7 @@ int main() {
   std::atomic<bool> busy{false};
   std::atomic<int> dl_phase{0};  // 0=idle, 1=downloading, 2=extracting
   std::atomic<uint64_t> dl_total_bytes{0};
+  zipx::Progress unzip_progress;
   std::string dl_zip_path;
   std::mutex status_mtx;
   std::string status_msg;
@@ -474,6 +345,7 @@ int main() {
       if (rc != 0) {
         err_reason = std::string("curl exit ") + std::to_string(rc);
       } else {
+        unzip_progress.total_files = 0;
         dl_phase.store(2);
         {
           std::lock_guard<std::mutex> lk(status_mtx);
@@ -484,7 +356,7 @@ int main() {
         fs::remove_all(tmp_ext, ec);
         fs::create_directories(tmp_ext, ec);
         std::string zerr;
-        if (!extract_zip_native(dl_zip_path, tmp_ext, zerr)) {
+        if (!zipx::extract_zip(dl_zip_path, tmp_ext, zerr, &unzip_progress)) {
           rc = 1;
           err_reason = "extract: " + zerr;
           std::fprintf(stderr, "[rpgmaker-store] Native extract failed: %s\n", zerr.c_str());
@@ -677,13 +549,24 @@ int main() {
                       got / (1024.0 * 1024.0), tot / (1024.0 * 1024.0), static_cast<int>(frac * 100.0));
         draw_text(ren, f_item, pbuf, 260, 404, {225, 236, 250, 255});
       } else {
-        // Animated extraction sweep
-        const int sweep_w = 220;
-        const int pos = static_cast<int>((SDL_GetTicks() / 5) % (bw - sweep_w));
-        draw_rect(ren, bx + pos, by, sweep_w, bh, {74, 222, 128, 255});
-        draw_text(ren, f_item, tr("Unpacking ZIP to SD card — please wait...",
-                                  "Entpacke ZIP auf die SD-Karte — bitte warten..."),
-                  260, 404, {225, 236, 250, 255});
+        // Extraction: files and percent of the compressed data.
+        const uint32_t files_total = unzip_progress.total_files.load();
+        if (files_total == 0) {
+          const int sweep_w = 220;
+          const int pos = static_cast<int>((SDL_GetTicks() / 5) % (bw - sweep_w));
+          draw_rect(ren, bx + pos, by, sweep_w, bh, {74, 222, 128, 255});
+          draw_text(ren, f_item, tr("Reading ZIP directory...", "Lese ZIP-Verzeichnis..."),
+                    260, 404, {225, 236, 250, 255});
+        } else {
+          const uint64_t tot = std::max<uint64_t>(1, unzip_progress.total_bytes.load());
+          const double frac = std::min(1.0, static_cast<double>(unzip_progress.done_bytes.load()) /
+                                                static_cast<double>(tot));
+          draw_rect(ren, bx, by, std::max(8, static_cast<int>(bw * frac)), bh, {74, 222, 128, 255});
+          char pbuf[128];
+          std::snprintf(pbuf, sizeof(pbuf), tr("%u / %u files  (%d%%)", "%u / %u Dateien  (%d%%)"),
+                        unzip_progress.done_files.load(), files_total, static_cast<int>(frac * 100.0));
+          draw_text(ren, f_item, pbuf, 260, 404, {225, 236, 250, 255});
+        }
       }
       draw_text(ren, f_small, tr("Do not power off while installing.", "Gerät während der Installation nicht ausschalten."),
                 260, 462, {160, 175, 200, 255});

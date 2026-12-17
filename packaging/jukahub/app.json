@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "jukahub",
-  "version": "1.0.0",
+  "version": "1.0.0.1",
   "type": "app",
   "name": {
     "en": "JukaHub (UI & Media Hub)",
