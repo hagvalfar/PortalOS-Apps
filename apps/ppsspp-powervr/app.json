@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "id": "ppsspp-powervr",
+  "version": "2.0.0",
+  "type": "app",
+  "name": {
+    "en": "PPSSPP (PSP)",
+    "de": "PPSSPP (PSP)"
+  },
+  "description": {
+    "en": "PSP emulator for the Brick: PPSSPP 2.0 for PowerVR handhelds. After installing, PortalRetro shows the games in /Roms/PSP (ISO, CSO, PBP).",
+    "de": "PSP-Emulator für den Brick: PPSSPP 2.0 für PowerVR-Handhelds. Nach der Installation zeigt PortalRetro die Spiele aus /Roms/PSP (ISO, CSO, PBP)."
+  },
+  "author": "PPSSPP team, PowerVR build by JuggyMcNutty, launcher by PortalOS",
+  "category": "Emulation",
+  "homepage": "https://github.com/JuggyMcNutty/ppsspp-powervr-handhelds",
+  "min_portalos": "0.52",
+  "devices": [
+    "tg3040"
+  ],
+  "launch": "launch.sh",
+  "license": "PPSSPP GPL-2.0-or-later (see licenses/SOURCE.txt); launcher MIT",
+  "download": {
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ppsspp-powervr-v2.0.0/ppsspp-powervr-2.0.0.zip",
+    "sha256": "b7aa1c5b36b0f7d0cc7c26e9506e9c6c3a34925a228c69863b5d9e8a8c1c32a9",
+    "size": 22504726
+  }
+}

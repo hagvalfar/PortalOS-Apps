@@ -126,6 +126,12 @@ def check_manifest(m, pr: Problems) -> None:
         pr.error('"min_portalos" must be a version like 0.45')
     if "needs" in m and not (isinstance(m["needs"], list) and all(isinstance(x, str) for x in m["needs"])):
         pr.error('"needs" must be a list of strings')
+    if "devices" in m:
+        devs = m["devices"]
+        if not (isinstance(devs, list) and devs and all(d in ("tg5040", "tg5050", "tg3040") for d in devs)):
+            pr.error('"devices" must be a non-empty list of tg5040, tg5050, tg3040')
+        elif "min_portalos" not in m or version_key(m.get("min_portalos", "")) < version_key("0.52"):
+            pr.warn('"devices" is only honoured from PortalOS 0.52: set "min_portalos" to 0.52')
 
     typ = m.get("type", "app")
     if typ == "app":
