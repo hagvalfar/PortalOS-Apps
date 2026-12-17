@@ -229,10 +229,6 @@ module PortalCompat
   end
 end
 
-if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS.is_a?(Array)
-  PortalCompat.apply($RGSS_SCRIPTS)
-  PortalCompat.fix_temp_paths($RGSS_SCRIPTS)
-end
 
 # Games that read keys through Win32API (GetAsyncKeyState, as old Pokemon
 # Essentials does) instead of RGSS Input:
@@ -330,4 +326,94 @@ if defined?(Win32API_Impl) && defined?(common_keystate)
       end
     end
   end
+end
+
+# Marshal.load from a game's own string stream (Essentials' StringInput has
+# getc and read but no getbyte, which Ruby 1.9+ needs): read through an
+# adapter over its string and leave the stream after the loaded object.
+module PortalCompat
+  class MarshalPort
+    attr_reader :pos
+    def initialize(str, pos); @str = str; @pos = pos; end
+    def getbyte
+      b = @str.getbyte(@pos)
+      @pos += 1 if b
+      b
+    end
+    def read(n)
+      r = @str.byteslice(@pos, n)
+      @pos += r.bytesize if r
+      r
+    end
+  end
+
+  def self.string_stream?(port)
+    !port.is_a?(String) && !port.is_a?(IO) && !port.respond_to?(:getbyte) &&
+      port.respond_to?(:string) && port.respond_to?(:pos) && port.respond_to?(:pos=) &&
+      port.string.is_a?(String)
+  end
+end
+
+module Marshal
+  class << self
+    alias_method :portal_marshal_load, :load
+    def load(port, *args, **kw)
+      return portal_marshal_load(port, *args, **kw) unless PortalCompat.string_stream?(port)
+      adapter = PortalCompat::MarshalPort.new(port.string.b, port.pos)
+      obj = portal_marshal_load(adapter, *args, **kw)
+      port.pos = adapter.pos
+      obj
+    end
+  end
+end
+
+# Windows DLLs the scripts load by name:
+# - names with spaces ("RGSS Linker.dll") made win32_wrap fail with NameError;
+# - RGSS Linker loads native Ruby extensions such as RGSS FmodEx.dll; it now
+#   reports success, and the FmodEx audio script below keeps RGSS Audio.
+if defined?(Win32API_Impl)
+  module Win32API_Impl
+    class << self
+      def const_defined?(name, *args)
+        super(name.to_s.delete(" "), *args)
+      rescue NameError
+        false
+      end
+
+      def const_get(name, *args)
+        super(name.to_s.delete(" "), *args)
+      end
+    end
+
+    module RGSSLinker
+      class RGSSLinker_Initialize
+        def call(args); 1; end
+      end
+    end
+  end
+end
+
+module PortalCompat
+  # The FmodEx audio rewrite (Community Script Project) needs the native
+  # FmodEx extension. Without it, its Audio methods fall back to the RGSS
+  # ones they saved, with the game's volume settings still applied.
+  def self.fix_fmodex(scripts)
+    scripts.each_with_index do |s, i|
+      next unless s.is_a?(Array) && s[3].is_a?(String)
+      t = s[3].b
+      next unless t.include?('load_module("RGSS FmodEx.dll"')
+      t = t.sub(/^(\s*)::FmodEx\.init\([^)]*\)/) { "#{$1}# PortalOS: no FmodEx" }
+      t = t.sub(/^(\s*)@library\s*=\s*::FmodEx\b/) { "#{$1}@library = nil # PortalOS: RGSS Audio" }
+      s[3] = t.force_encoding(s[3].encoding)
+      Object.const_set(:FmodEx, Module.new) unless Object.const_defined?(:FmodEx)
+      STDOUT.puts("[rgss_compat] #{format('%03d:%s', i, s[1].to_s)}: FmodEx -> RGSS Audio")
+    end
+    STDOUT.flush
+  end
+end
+
+if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS.is_a?(Array)
+  PortalCompat.apply($RGSS_SCRIPTS)
+  PortalCompat.fix_temp_paths($RGSS_SCRIPTS)
+  PortalCompat.fix_fmodex($RGSS_SCRIPTS)
 end
