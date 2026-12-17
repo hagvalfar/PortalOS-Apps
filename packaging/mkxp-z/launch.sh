@@ -155,6 +155,12 @@ run_game() {
     escaped_dir="$(printf '%s' "${game_dir}" | sed 's/\\/\\\\/g; s/"/\\"/g')"
     extra="\n    \"RTP\": [$(rtp_json)],"
     [ -n "${exe}" ] && extra="${extra}\n    \"execName\": \"$(printf '%s' "${exe}" | sed 's/\\/\\\\/g; s/"/\\"/g')\","
+    # Preloads: game messages into the log; Win32API calls emulated (win32_wrap).
+    pre=""
+    for f in portal.rb win32_wrap.rb; do
+      [ -f "${APP_DIR}/preload/${f}" ] && pre="${pre}${pre:+, }\"${APP_DIR}/preload/${f}\""
+    done
+    [ -n "${pre}" ] && extra="${extra}\n    \"preloadScript\": [${pre}],"
     sed "s|^{|{\n    \"gameFolder\": \"${escaped_dir}\",${extra}|" "${APP_DIR}/mkxp.json" >"${RUN_DIR}/mkxp.json"
     cd "${RUN_DIR}" || exit 1
     "${BIN}" >"${OUT_LOG}" 2>&1
@@ -166,7 +172,7 @@ run_game() {
   cat "${OUT_LOG}" >&2
   echo "mkxp-z exited with ${rc} (${game_dir})" >&2
   # mkxp-z exits with 0 after an error too: explain the usual ones.
-  if grep -q -i "No such file\|ENOENT\|Unable to find\|Failed to mount" "${OUT_LOG}" 2>/dev/null; then
+  if grep -q -i "No such file\|ENOENT\|Unable to find\|Failed to mount\|^\[game message\]\|Error)" "${OUT_LOG}" 2>/dev/null; then
     if needs_missing_rtp "${game_dir}"; then
       if [ "${PORTAL_LANG:-en}" = de ]; then
         message "Dieses Spiel braucht das RPG Maker XP/VX RTP." \
@@ -178,10 +184,11 @@ run_game() {
           "  /Bios/RPGMaker/RTP/XP  (VX: .../VX, VX Ace: .../VXAce)."
       fi
     else
+      gm="$(grep -a '^\[game message\]' "${OUT_LOG}" | tail -n 1 | cut -c16- | cut -c1-120)"
       if [ "${PORTAL_LANG:-en}" = de ]; then
-        message "Das Spiel wurde mit einem Fehler beendet." "Details: PortalOS/logs/ports.log"
+        message "Das Spiel wurde mit einem Fehler beendet." ${gm:+"${gm}"} "Details: PortalOS/logs/ports.log"
       else
-        message "The game stopped with an error." "Details: PortalOS/logs/ports.log"
+        message "The game stopped with an error." ${gm:+"${gm}"} "Details: PortalOS/logs/ports.log"
       fi
     fi
   fi

@@ -115,7 +115,7 @@ CROSS
       --buildtype=release
       -Dgfx_backend=gles
       -Daarch64_neon=enabled
-      -Duse_miniffi=false
+      -Duse_miniffi=true
       -Dworkdir_current=true
       -Dsdl_system=enabled
       -Dzlib_system=enabled
