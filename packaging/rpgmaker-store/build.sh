@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-ID=rpgmaker-store VERSION=1.3.0
+ID=rpgmaker-store VERSION=1.3.1
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "rpgmaker-store: aarch64 only" >&2; exit 0; }
 

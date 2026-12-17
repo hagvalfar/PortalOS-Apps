@@ -1,4 +1,4 @@
-// PortalOS RPG Maker Game Catalog v1.3.0 (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
+// PortalOS RPG Maker Game Catalog v1.3.1 (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
 // - RTP tab: the official Run Time Packages (2000, 2003, XP, VX, VX Ace) by direct download
 // - Downloads & extracts on SD card (never /tmp RAM!) with CA bundle & live progress bar
 // - Direct-DL filter toggle (SELECT) + clear [PC / MTP] guidance for external hosters
@@ -563,7 +563,7 @@ int main() {
   Uint32 last_tick = SDL_GetTicks();
   while (running) {
     auto list = filtered();
-    if (cursor >= static_cast<int>(list.size())) cursor = std::max(0, static_cast<int>(list.size()) - 1);
+    if (tab != 3 && cursor >= static_cast<int>(list.size())) cursor = std::max(0, static_cast<int>(list.size()) - 1);
 
     SDL_Event ev;
     while (SDL_PollEvent(&ev)) {
