@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-ID=rpgmaker-store VERSION=1.3.2
+ID=rpgmaker-store VERSION=1.3.3
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "rpgmaker-store: aarch64 only" >&2; exit 0; }
 
@@ -39,8 +39,11 @@ sz="$(fetch https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-ar
 tar xJf "${sz}" -C "${STAGE}/bin" 7zzs
 tar xJf "${sz}" -O License.txt >"${STAGE}/licenses/7-Zip-License.txt"
 IE="${CACHE}/innoextract-aarch64"
-[[ -x "${IE}/innoextract" ]] || "${RECIPE_DIR}/build-innoextract.sh"
+[[ -x "${IE}/innoextract" && -f "${IE}/liblzma.so.5" ]] || "${RECIPE_DIR}/build-innoextract.sh"
 cp "${IE}/innoextract" "${STAGE}/bin/innoextract"
+mkdir -p "${STAGE}/lib"
+cp "${IE}/liblzma.so.5" "${STAGE}/lib/liblzma.so.5"
+echo "liblzma (XZ Utils 5.8): BSD Zero Clause License (0BSD), https://tukaani.org/xz/" >"${STAGE}/licenses/liblzma.txt"
 cp "${IE}/LICENSE" "${STAGE}/licenses/innoextract-LICENSE.txt"
 chmod +x "${STAGE}/bin/7zzs" "${STAGE}/bin/innoextract"
 "${REPO_ROOT}/packaging/lib/make-icon.sh" "${STAGE}/icon.png" "CAT" "#f59e0b" "#78350f"

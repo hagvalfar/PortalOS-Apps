@@ -1,4 +1,4 @@
-// PortalOS RPG Maker Game Catalog v1.3.2 (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
+// PortalOS RPG Maker Game Catalog v1.3.3 (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
 // - RTP tab: the official Run Time Packages (2000, 2003, XP, VX, VX Ace) by direct download
 // - Downloads & extracts on SD card (never /tmp RAM!) with CA bundle & live progress bar
 // - Direct-DL filter toggle (SELECT) + clear [PC / MTP] guidance for external hosters
@@ -522,7 +522,7 @@ int main() {
         fs::create_directories(out, ec);
         const std::string tool = app_dir + (rtp.inno ? "/bin/innoextract" : "/bin/7zzs");
         chmod(tool.c_str(), 0755);
-        const std::string cmd = rtp.inno ? "LC_ALL=C LANG=C " + shell_quote(tool) + " -q -d " + shell_quote(out) + " " + shell_quote(installer)
+        const std::string cmd = rtp.inno ? "LC_ALL=C LANG=C LD_LIBRARY_PATH=" + shell_quote(app_dir + "/lib") + "${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} " + shell_quote(tool) + " -q -d " + shell_quote(out) + " " + shell_quote(installer)
                                          : shell_quote(tool) + " x -y -bd -o" + shell_quote(out) + " " + shell_quote(installer);
         std::fprintf(stderr, "[rpgmaker-store] Running: %s\n", cmd.c_str());
         rc = std::system((cmd + " >&2").c_str());
