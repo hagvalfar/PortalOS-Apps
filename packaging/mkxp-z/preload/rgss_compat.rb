@@ -1,90 +1,197 @@
 # rgss_compat.rb: PortalOS preload script for mkxp-z.
 #
-# RPG Maker XP ran Ruby 1.8, where a regex could match UTF-8 byte by byte:
-#   /(?:\xef\xbc[\x90-\x99])/   (the full-width digits)
-#   /[^"\x00-\x1f\x7f-\x9f]/
-# Ruby 3 rejects these as invalid multibyte escapes, and the game stops with
-# a SyntaxError (older Pokemon Essentials games such as Uranium). Scripts that
-# do not compile for this reason get those escapes rewritten as the Unicode
-# escapes they meant, before mkxp-z runs them.
+# RPG Maker XP ran Ruby 1.8, where strings were bytes and regexes matched
+# UTF-8 byte by byte:
+#   HanZi = /(?:\xe4[\xb8-\xbf][\x80-\xbf]|[\xe5-\xe8][\x80-\xbf][\x80-\xbf])/n
+#   FullWidthNumber = /(?:\xef\xbc[\x90-\x99])/
+# mkxp-z runs Ruby 3 with UTF-8 strings: such regexes are syntax errors, or
+# they clash with UTF-8 regexes they are combined with (older Pokemon
+# Essentials games such as Uranium). In the scripts that have them, every
+# UTF-8 character written as bytes becomes the Unicode class it stands for
+# (\xe4[\xb8-\xbf][\x80-\xbf] -> [\u{4e00}-\u{4fff}]) and the byte flag /n
+# goes; regexes built from those lose /n too.
 
 module PortalCompat
-  HEX = '\\\\x([0-9a-fA-F]{2})'.b
+  HEXB = /\\x([0-9a-fA-F]{2})/n
 
-  # Bytes of one UTF-8 character -> code point (nil if not a whole character).
-  def self.utf8_cp(bytes)
-    s = bytes.pack('C*').force_encoding('UTF-8')
-    s.valid_encoding? && s.length == 1 ? s.ord : nil
+  # One byte atom at s[i]: \xHH or a class of them ([\x80-\xbf], [\x99\x9d]).
+  # Returns [bytes, next index] or nil.
+  def self.atom(s, i)
+    if s[i, 2] == '\\x' && s[i + 2, 2] =~ /\A[0-9a-fA-F]{2}\z/n
+      return [[s[i + 2, 2].to_i(16)], i + 4]
+    end
+    return nil unless s[i] == '['
+    j = i + 1
+    bytes = []
+    while j < s.size && s[j] != ']'
+      return nil unless s[j, 2] == '\\x' && s[j + 2, 2] =~ /\A[0-9a-fA-F]{2}\z/n
+      a = s[j + 2, 2].to_i(16)
+      j += 4
+      if s[j] == '-' && s[j + 1, 2] == '\\x' && s[j + 3, 2] =~ /\A[0-9a-fA-F]{2}\z/n
+        b = s[j + 3, 2].to_i(16)
+        j += 5
+        bytes.concat((a..b).to_a)
+      else
+        bytes << a
+      end
+    end
+    return nil if bytes.empty? || s[j] != ']'
+    [bytes, j + 1]
+  end
+
+  def self.seq_len(lead)
+    return 2 if lead >= 0xc2 && lead <= 0xdf
+    return 3 if lead >= 0xe0 && lead <= 0xef
+    return 4 if lead >= 0xf0 && lead <= 0xf4
+    nil
+  end
+
+  # A run of atoms that spells whole UTF-8 characters, from i on (after the
+  # atoms in prefix). Returns [codepoints, next index] or nil.
+  def self.char_set(s, i, prefix = [])
+    atoms = prefix.dup
+    j = i
+    if atoms.empty?
+      first = atom(s, j)
+      return nil unless first
+      atoms << first[0]
+      j = first[1]
+    end
+    lens = atoms[0].map { |b| seq_len(b) }.uniq
+    return nil unless lens.size == 1 && lens[0]
+    need = lens[0]
+    while atoms.size < need
+      a = atom(s, j)
+      break unless a
+      return nil unless a[0].all? { |b| b >= 0x80 && b <= 0xbf }
+      atoms << a[0]
+      j = a[1]
+    end
+    if atoms.size < need
+      # lead (+ some continuation bytes) followed by (?:alt|alt): one set
+      return nil unless s[j, 3] == '(?:'
+      cps = []
+      k = j + 3
+      loop do
+        part = char_set(s, k, atoms)
+        return nil unless part
+        cps.concat(part[0])
+        k = part[1]
+        if s[k] == '|'
+          k += 1
+        elsif s[k] == ')'
+          return [cps, k + 1]
+        else
+          return nil
+        end
+      end
+    end
+    cps = [[]]
+    atoms.each { |bs| cps = cps.product(bs).map { |x, b| x + [b] } }
+    cps = cps.map do |bs|
+      c = bs.pack('C*').force_encoding('UTF-8')
+      c.valid_encoding? && c.length == 1 ? c.ord : nil
+    end.compact
+    return nil if cps.empty?
+    [cps, j]
   end
 
   def self.u(cp)
     format('\\u{%x}', cp)
   end
 
-  def self.fix(src)
-    # Byte-wise: some scripts hold bytes that are not valid UTF-8.
-    out = src.b
-    # Lead bytes + a class of last bytes: \xef\xbc[\x90-\x99] -> [\u{ff10}-\u{ff19}]
-    out.gsub!(/((?:#{HEX})+)\[#{HEX}-#{HEX}\]/o) do |m|
-      lead = m.scan(/\\x([0-9a-fA-F]{2})/).flatten.map { |h| h.to_i(16) }
-      lo = lead[-2]
-      hi = lead[-1]
-      lead = lead[0..-3]
-      a = utf8_cp(lead + [lo])
-      b = utf8_cp(lead + [hi])
-      a && b ? "[#{u(a)}-#{u(b)}]" : m
-    end
-    # Whole characters written as bytes: \xe2\x80\x99 -> \u{2019}
-    out.gsub!(/(?:\\x[cCdDeEfF][0-9a-fA-F])(?:\\x[89abAB][0-9a-fA-F]){1,3}/) do |m|
-      cp = utf8_cp(m.scan(/\\x([0-9a-fA-F]{2})/).flatten.map { |h| h.to_i(16) })
-      cp ? u(cp) : m
-    end
-    # Ranges of single high bytes (Latin-1 / C1 controls): \x7f-\x9f -> \u{7f}-\u{9f}
-    out.gsub!(/\\x([0-9a-fA-F]{2})-\\x([0-9a-fA-F]{2})/) do |m|
-      a = $1.to_i(16)
-      b = $2.to_i(16)
-      a >= 0x80 || b >= 0x80 ? "#{u(a)}-#{u(b)}" : m
-    end
-    out.force_encoding(src.encoding)
-  end
-
-  # The lines a SyntaxError names for invalid multibyte escapes.
-  def self.bad_lines(src, name)
-    return [] unless src.b =~ /\\x[89a-fA-F][0-9a-fA-F]/n
-    RubyVM::InstructionSequence.compile(src, name)
-    []
-  rescue SyntaxError => e
-    e.message.scan(/^#{Regexp.escape(name)}:(\d+): (.*)$/).select { |_, msg| msg.include?('multibyte') }
-     .map { |n, _| n.to_i }.uniq
-  end
-
-  # Only the lines Ruby rejects are rewritten (regexes with /n stay as they are).
-  def self.fix_script(src, name)
-    10.times do
-      lines = bad_lines(src, name)
-      return src if lines.empty?
-      rows = src.b.lines
-      changed = false
-      lines.each do |n|
-        next unless rows[n - 1]
-        fixed = fix(rows[n - 1]).b
-        changed ||= fixed != rows[n - 1]
-        rows[n - 1] = fixed
+  def self.unicode_class(cps)
+    cps = cps.uniq.sort
+    return u(cps[0]) if cps.size == 1
+    ranges = []
+    cps.each do |c|
+      if ranges.last && ranges.last[1] + 1 == c
+        ranges.last[1] = c
+      else
+        ranges << [c, c]
       end
-      return src unless changed
-      src = rows.join.force_encoding(src.encoding)
     end
-    src
+    '[' + ranges.map { |a, b| a == b ? u(a) : "#{u(a)}-#{u(b)}" }.join + ']'
+  end
+
+  # The body of one regex literal, bytes -> Unicode.
+  def self.convert_body(body)
+    out = +''
+    i = 0
+    while i < body.size
+      if body[i] == '\\' && body[i + 1] != 'x'
+        out << body[i, 2]
+        i += 2
+        next
+      end
+      set = char_set(body, i)
+      if set
+        out << unicode_class(set[0])
+        i = set[1]
+        next
+      end
+      # A lone high byte (\x7f-\x9f in a class): its Latin-1 meaning.
+      if body[i, 2] == '\\x' && body[i + 2, 2] =~ /\A[0-9a-fA-F]{2}\z/n && body[i + 2, 2].to_i(16) >= 0x80
+        out << u(body[i + 2, 2].to_i(16))
+        i += 4
+        next
+      end
+      out << body[i]
+      i += 1
+    end
+    out
+  end
+
+  REGEX = %r{(?<pre>(?:^|[=(,\[!~|&?:;\{]|\bwhen|\bif|\bunless|\breturn|\band|\bor|\bnot)\s*)/(?<body>(?:[^/\\\n]|\\.)+)/(?<flags>[imxnoesu]*)}n
+
+  def self.high_escapes?(body)
+    body.scan(HEXB).any? { |h| h[0].to_i(16) >= 0x80 }
+  end
+
+  # Byte escapes that Ruby 3 still takes (whole characters, no /n) stay.
+  def self.byte_regex?(body, flags)
+    return false unless high_escapes?(body)
+    return true if flags.include?('n')
+    RubyVM::InstructionSequence.compile("/#{body}/#{flags}".force_encoding('UTF-8'))
+    false
+  rescue SyntaxError
+    true
+  end
+
+  # Byte regexes -> Unicode; /n dropped where the regex is built from others
+  # (#{...}), which may be Unicode now. Returns [new source, changed lines].
+  def self.convert(src)
+    changed = []
+    lines = src.b.lines.map.with_index do |line, n|
+      new_line = line.gsub(REGEX) do
+        m = Regexp.last_match
+        body = m[:body]
+        flags = m[:flags]
+        if byte_regex?(body, flags)
+          body = convert_body(body)
+          flags = flags.delete('n')
+        elsif flags.include?('n') && body.include?('#{')
+          flags = flags.delete('n')
+        end
+        "#{m[:pre]}/#{body}/#{flags}"
+      end
+      changed << n + 1 if new_line != line
+      new_line
+    end
+    [lines.join.force_encoding(src.encoding), changed]
   end
 
   def self.apply(scripts)
+    texts = scripts.map { |s| s.is_a?(Array) && s[3].is_a?(String) ? s[3] : nil }
+    # Only games that match UTF-8 byte by byte are touched.
+    return unless texts.any? { |t| t && t.b =~ %r{/[^/\n]*\\x[89a-fA-F][0-9a-fA-F][^/\n]*/}n }
     scripts.each_with_index do |s, i|
-      next unless s.is_a?(Array) && s[3].is_a?(String)
-      name = format('%03d:%s', i, s[1].to_s)
-      fixed = fix_script(s[3], name)
-      next if fixed.equal?(s[3]) || fixed == s[3]
+      t = texts[i]
+      next unless t
+      fixed, lines = convert(t)
+      next if lines.empty?
       s[3] = fixed
-      STDOUT.puts("[rgss_compat] rewrote Ruby 1.8 byte escapes in #{name}")
+      STDOUT.puts("[rgss_compat] #{format('%03d:%s', i, s[1].to_s)}: Ruby 1.8 byte regexes -> Unicode (lines #{lines.join(', ')})")
     end
     STDOUT.flush
   end
