@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds a static aarch64 innoextract 1.9 (zlib licence) for the RTP tab:
 # the RPG Maker XP/VX/VX Ace RTPs are Inno Setup installers, which 7-Zip
-# cannot open. Output: .cache/innoextract-aarch64/{innoextract,LICENSE}.
+# cannot open. Built-in charset conversion: a static binary cannot load the
+# device's iconv modules. Output: .cache/innoextract-aarch64/{innoextract,LICENSE}.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT="${REPO_ROOT}/.cache/innoextract-aarch64"
@@ -19,9 +20,10 @@ tar xzf ie.tar.gz && cd innoextract-1.9 && mkdir b && cd b
 cmake .. -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_SYSTEM_PROCESSOR=aarch64 \
   -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++ \
   -DCMAKE_FIND_ROOT_PATH=/usr/aarch64-linux-gnu -DCMAKE_LIBRARY_ARCHITECTURE=aarch64-linux-gnu \
-  -DCMAKE_BUILD_TYPE=Release -DUSE_STATIC_LIBS=ON -DCMAKE_EXE_LINKER_FLAGS=-static \
+  -DCMAKE_BUILD_TYPE=Release -DUSE_STATIC_LIBS=ON -DWITH_CONV=builtin -DCMAKE_EXE_LINKER_FLAGS=-static \
   -DCMAKE_CXX_STANDARD_LIBRARIES="-lbz2 -lz -llzma" -DCMAKE_CXX_FLAGS="-O2 -mcpu=cortex-a53" >/tmp/cm.log 2>&1 \
   || { tail -30 /tmp/cm.log; exit 1; }
+grep -i "charset\|conversion" /tmp/cm.log || true
 make -j"$(nproc)" >/tmp/mk.log 2>&1 || { tail -30 /tmp/mk.log; exit 1; }
 aarch64-linux-gnu-strip innoextract
 cp innoextract /out/ && cp ../LICENSE /out/LICENSE

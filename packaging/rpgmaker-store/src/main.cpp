@@ -1,4 +1,4 @@
-// PortalOS RPG Maker Game Catalog v1.3.1 (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
+// PortalOS RPG Maker Game Catalog v1.3.2 (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
 // - RTP tab: the official Run Time Packages (2000, 2003, XP, VX, VX Ace) by direct download
 // - Downloads & extracts on SD card (never /tmp RAM!) with CA bundle & live progress bar
 // - Direct-DL filter toggle (SELECT) + clear [PC / MTP] guidance for external hosters
@@ -7,6 +7,7 @@
 #include <SDL2/SDL_ttf.h>
 
 #include <sys/stat.h>
+#include <sys/wait.h>
 
 #include <algorithm>
 #include <atomic>
@@ -521,11 +522,14 @@ int main() {
         fs::create_directories(out, ec);
         const std::string tool = app_dir + (rtp.inno ? "/bin/innoextract" : "/bin/7zzs");
         chmod(tool.c_str(), 0755);
-        const std::string cmd = rtp.inno ? shell_quote(tool) + " -s -q -d " + shell_quote(out) + " " + shell_quote(installer)
+        const std::string cmd = rtp.inno ? "LC_ALL=C LANG=C " + shell_quote(tool) + " -q -d " + shell_quote(out) + " " + shell_quote(installer)
                                          : shell_quote(tool) + " x -y -bd -o" + shell_quote(out) + " " + shell_quote(installer);
         std::fprintf(stderr, "[rpgmaker-store] Running: %s\n", cmd.c_str());
         rc = std::system((cmd + " >&2").c_str());
-        if (rc != 0) err = std::string(rtp.inno ? "innoextract" : "7z") + " exit " + std::to_string(rc);
+        if (rc != 0) {
+          err = std::string(rtp.inno ? "innoextract" : "7z") +
+                (WIFSIGNALED(rc) ? " signal " + std::to_string(WTERMSIG(rc)) : " exit " + std::to_string(WEXITSTATUS(rc)));
+        }
       }
       if (err.empty()) {
         const fs::path src = find_root_with(out, rtp.marker);
@@ -549,11 +553,14 @@ int main() {
       }
       std::system(("rm -rf " + shell_quote(tmp_root)).c_str());
       dl_phase.store(0);
+      if (!err.empty()) std::fprintf(stderr, "[rpgmaker-store] RTP %s failed: %s\n", rtp.title, err.c_str());
       {
         std::lock_guard<std::mutex> lk(status_mtx);
+        const bool net = err.rfind("curl", 0) == 0;
         status_msg = err.empty()
             ? std::string(tr("Installed: ", "Installiert: ")) + rtp.title + "  →  /Bios/RPGMaker/RTP/" + rtp.dir
-            : std::string(tr("Failed (", "Fehlgeschlagen (")) + err + tr(") — check Wi-Fi & SD space.", ") — WLAN & SD-Speicher prüfen.");
+            : std::string(tr("Failed (", "Fehlgeschlagen (")) + err +
+                  (net ? tr(") — check Wi-Fi.", ") — WLAN prüfen.") : tr(") — see logs/rpgmaker-store.log", ") — siehe logs/rpgmaker-store.log"));
       }
       busy.store(false);
     });
