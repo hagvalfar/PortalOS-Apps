@@ -25,7 +25,40 @@ is_rpgmaker_game() {
            Data/Scripts.rxdata Data/Scripts.rvdata Data/Scripts.rvdata2; do
     [ -f "${d}/${f}" ] && return 0
   done
-  return 1
+  [ -n "$(exec_name "$d")" ]
+}
+
+# Games renamed by their makers (Pokemon Uranium: Uranium.exe, Uranium.ini,
+# Uranium.rgssad) need mkxp-z's execName: the name of the .ini that has an
+# encrypted archive or an .exe of the same name. Empty for Game.*.
+exec_name() {
+  [ -f "$1/Game.ini" ] && return 0
+  for ini in "$1"/*.ini "$1"/*.INI; do
+    [ -f "${ini}" ] || continue
+    base="${ini%.*}"
+    for ext in rgssad rgss2a rgss3a exe EXE; do
+      if [ -f "${base}.${ext}" ]; then
+        printf '%s' "${base##*/}"
+        return 0
+      fi
+    done
+  done
+  return 0
+}
+
+# mkxp-z picks the KMSDRM video driver when SDL_VIDEODRIVER is unset, which
+# the TrimUI firmware does not have ("kmsdrm not available"). Use the
+# driver of the firmware's SDL instead: mali on the Smart Pro / Smart Pro S.
+pick_video_driver() {
+  [ -n "${SDL_VIDEODRIVER:-}" ] && return 0
+  for lib in /usr/trimui/lib/libSDL2-2.0.so.0 /usr/lib/libSDL2-2.0.so.0; do
+    [ -f "${lib}" ] || continue
+    if grep -q -i "mali sdl video" "${lib}" 2>/dev/null || grep -q "MALI_" "${lib}" 2>/dev/null; then
+      export SDL_VIDEODRIVER=mali
+    fi
+    echo "mkxp-z: SDL ${lib}, video driver ${SDL_VIDEODRIVER:-default}" >&2
+    return 0
+  done
 }
 
 run_game() {
@@ -44,14 +77,15 @@ run_game() {
 
   export LD_LIBRARY_PATH="${APP_DIR}/lib:/usr/trimui/lib:/usr/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
   export SDL_OPENGL_ES_DRIVER=1
-  export SDL_VIDEO_GL_DRIVER=libGLESv2.so
-  export SDL_VIDEO_EGL_DRIVER=libEGL.so
+  pick_video_driver
   export HOME="${SD}/Data/home"
   mkdir -p "${HOME}"
 
   # Keep PortalOS awake while playing.
   echo 1 >/tmp/stay_awake
 
+  exe="$(exec_name "${game_dir}")"
+  [ -n "${exe}" ] && echo "mkxp-z: execName ${exe}" >&2
   if [ -f "${game_dir}/mkxp.json" ]; then
     cd "${game_dir}" || exit 1
     "${BIN}"
@@ -62,7 +96,9 @@ run_game() {
     mkdir -p "${RUN_DIR}"
     # Inject gameFolder into default mkxp.json without modifying the game folder.
     escaped_dir="$(printf '%s' "${game_dir}" | sed 's/\\/\\\\/g; s/"/\\"/g')"
-    sed "s|^{|{\n    \"gameFolder\": \"${escaped_dir}\",|" "${APP_DIR}/mkxp.json" >"${RUN_DIR}/mkxp.json"
+    extra=""
+    [ -n "${exe}" ] && extra="\n    \"execName\": \"$(printf '%s' "${exe}" | sed 's/\\/\\\\/g; s/"/\\"/g')\","
+    sed "s|^{|{\n    \"gameFolder\": \"${escaped_dir}\",${extra}|" "${APP_DIR}/mkxp.json" >"${RUN_DIR}/mkxp.json"
     cd "${RUN_DIR}" || exit 1
     "${BIN}"
     rc=$?
