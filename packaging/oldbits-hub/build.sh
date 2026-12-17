@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # OldBits Hub: only the installer. The hub itself is proprietary software of
 # oldbits.net and is downloaded on the device from OldBits' own catalogue.
-ID=oldbits-hub VERSION=1.0.0
+ID=oldbits-hub VERSION=1.0.1
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "oldbits-hub: aarch64 only" >&2; exit 0; }
 stage

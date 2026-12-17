@@ -102,6 +102,14 @@ install_hub() {
 }
 
 install_hub || exit 1
-command -v bash >/dev/null 2>&1 || { say "OldBits Hub needs bash." "OldBits Hub braucht bash."; exit 1; }
+# The hub's scripts also run on BusyBox ash (as on CrossMix-OS, where bash
+# is ash) but call "bash" by name. Firmware without bash (the Trimui Brick):
+# a "bash" in PATH that hands over to sh.
+if ! command -v bash >/dev/null 2>&1; then
+  SHIM="/tmp/portal-oldbits-bin"
+  mkdir -p "${SHIM}" && printf '#!/bin/sh\nexec sh "$@"\n' > "${SHIM}/bash" && chmod +x "${SHIM}/bash"
+  export PATH="${SHIM}:${PATH}"
+  log "no bash on this firmware, using sh"
+fi
 cd "${PORTS}" || exit 1
 exec bash "${SCRIPT}"
