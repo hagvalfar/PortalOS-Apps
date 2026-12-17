@@ -9,11 +9,5 @@
     "allowSymlinks": true,
     "fontHeightReporting": 1,
     "fontOutlineCrop": false,
-    "SESourceCount": 16,
-    "RTP": [
-        "/mnt/SDCARD/Bios/RPGMaker/RTP",
-        "/mnt/SDCARD/Bios/RPGMaker/RTP/XP",
-        "/mnt/SDCARD/Bios/RPGMaker/RTP/VX",
-        "/mnt/SDCARD/Bios/RPGMaker/RTP/VXAce"
-    ]
+    "SESourceCount": 16
 }

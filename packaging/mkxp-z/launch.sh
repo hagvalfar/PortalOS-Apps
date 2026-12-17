@@ -14,7 +14,7 @@ PORTS_DIR="${SD}/Data/ports"
 BIN="${APP_DIR}/bin/mkxp-z"
 
 message() {
-  [ -n "${PORTAL_MESSAGE_FILE:-}" ] && printf '%s\n' "$@" >"${PORTAL_MESSAGE_FILE}"
+  printf '%s\n' "$@" >"${PORTAL_MESSAGE_FILE:-/tmp/portal_app_message}"
   printf '%s\n' "$@" >&2
 }
 
@@ -25,7 +25,11 @@ is_rpgmaker_game() {
            Data/Scripts.rxdata Data/Scripts.rvdata Data/Scripts.rvdata2; do
     [ -f "${d}/${f}" ] && return 0
   done
-  [ -n "$(exec_name "$d")" ]
+  [ -n "$(exec_name "$d")" ] && return 0
+  for exe in "$d"/*.exe "$d"/*.EXE; do
+    [ -f "${exe}" ] && grep -q "RGSS.CabStub" "${exe}" 2>/dev/null && return 0
+  done
+  return 1
 }
 
 # Games renamed by their makers (Pokemon Uranium: Uranium.exe, Uranium.ini,
@@ -61,6 +65,49 @@ pick_video_driver() {
   done
 }
 
+# Games packed by RPG Maker XP's "compress game data" option are one .exe:
+# a self-extracting CAB (LZX) with Game.ini, Game.rgssad, Audio, ... inside
+# (Ao Oni). Unpacked once into the game folder with 7-Zip (bin/7zzs).
+unpack_rgss_exe() {
+  d="$1"
+  [ -f "$d/Game.ini" ] && return 0
+  [ -n "$(exec_name "$d")" ] && return 0
+  for exe in "$d"/*.exe "$d"/*.EXE; do
+    [ -f "${exe}" ] || continue
+    grep -q "RGSS.CabStub" "${exe}" 2>/dev/null || continue
+    echo "mkxp-z: unpacking ${exe}" >&2
+    chmod +x "${APP_DIR}/bin/7zzs" 2>/dev/null
+    if "${APP_DIR}/bin/7zzs" x -y -o"$d" "${exe}" >&2 && [ -f "$d/Game.ini" ]; then
+      rm -f "${exe}"
+      return 0
+    fi
+    return 1
+  done
+  return 0
+}
+
+# The RTP folders that exist (mkxp-z quits when a configured one is missing),
+# as JSON list items.
+rtp_json() {
+  first=1
+  for r in "${RTP_DIR}" "${RTP_DIR}/XP" "${RTP_DIR}/VX" "${RTP_DIR}/VXAce"; do
+    [ -d "$r" ] || continue
+    [ -n "$(ls -A "$r" 2>/dev/null)" ] || continue
+    [ "${first}" = 1 ] || printf ', '
+    printf '"%s"' "$r"
+    first=0
+  done
+}
+
+# The game names an RTP (Game.ini: RTP1=Standard ...) but none is installed.
+needs_missing_rtp() {
+  ini="$1/Game.ini"
+  exe="$(exec_name "$1")"
+  [ -n "${exe}" ] && ini="$1/${exe}.ini"
+  grep -q -i '^RTP[0-9]*=..*' "${ini}" 2>/dev/null || grep -q -i '^RTP=..*' "${ini}" 2>/dev/null || return 1
+  [ -z "$(rtp_json)" ]
+}
+
 run_game() {
   game_dir="$1"
   if [ ! -x "${BIN}" ]; then
@@ -84,11 +131,21 @@ run_game() {
   # Keep PortalOS awake while playing.
   echo 1 >/tmp/stay_awake
 
+  if ! unpack_rgss_exe "${game_dir}"; then
+    rm -f /tmp/stay_awake
+    if [ "${PORTAL_LANG:-en}" = de ]; then
+      message "Das Spiel konnte nicht entpackt werden." "Ist die Karte voll? Siehe PortalOS/logs/ports.log."
+    else
+      message "Could not unpack the game." "Is the card full? See PortalOS/logs/ports.log."
+    fi
+    exit 1
+  fi
   exe="$(exec_name "${game_dir}")"
   [ -n "${exe}" ] && echo "mkxp-z: execName ${exe}" >&2
+  OUT_LOG="/tmp/mkxp-z-out.log"
   if [ -f "${game_dir}/mkxp.json" ]; then
     cd "${game_dir}" || exit 1
-    "${BIN}"
+    "${BIN}" >"${OUT_LOG}" 2>&1
     rc=$?
   else
     RUN_DIR="/tmp/mkxp-z-run"
@@ -96,17 +153,39 @@ run_game() {
     mkdir -p "${RUN_DIR}"
     # Inject gameFolder into default mkxp.json without modifying the game folder.
     escaped_dir="$(printf '%s' "${game_dir}" | sed 's/\\/\\\\/g; s/"/\\"/g')"
-    extra=""
-    [ -n "${exe}" ] && extra="\n    \"execName\": \"$(printf '%s' "${exe}" | sed 's/\\/\\\\/g; s/"/\\"/g')\","
+    extra="\n    \"RTP\": [$(rtp_json)],"
+    [ -n "${exe}" ] && extra="${extra}\n    \"execName\": \"$(printf '%s' "${exe}" | sed 's/\\/\\\\/g; s/"/\\"/g')\","
     sed "s|^{|{\n    \"gameFolder\": \"${escaped_dir}\",${extra}|" "${APP_DIR}/mkxp.json" >"${RUN_DIR}/mkxp.json"
     cd "${RUN_DIR}" || exit 1
-    "${BIN}"
+    "${BIN}" >"${OUT_LOG}" 2>&1
     rc=$?
-    rm -rf "${RUN_DIR}"
+    cd / && rm -rf "${RUN_DIR}"
   fi
 
   rm -f /tmp/stay_awake
+  cat "${OUT_LOG}" >&2
   echo "mkxp-z exited with ${rc} (${game_dir})" >&2
+  # mkxp-z exits with 0 after an error too: explain the usual ones.
+  if grep -q -i "No such file\|ENOENT\|Unable to find\|Failed to mount" "${OUT_LOG}" 2>/dev/null; then
+    if needs_missing_rtp "${game_dir}"; then
+      if [ "${PORTAL_LANG:-en}" = de ]; then
+        message "Dieses Spiel braucht das RPG Maker XP/VX RTP." \
+          "Kopiere es (Ordner Audio, Graphics, Fonts) vom PC nach" \
+          "  /Bios/RPGMaker/RTP/XP  (VX: .../VX, VX Ace: .../VXAce)."
+      else
+        message "This game needs the RPG Maker XP/VX RTP." \
+          "Copy it (folders Audio, Graphics, Fonts) from a PC to" \
+          "  /Bios/RPGMaker/RTP/XP  (VX: .../VX, VX Ace: .../VXAce)."
+      fi
+    else
+      if [ "${PORTAL_LANG:-en}" = de ]; then
+        message "Das Spiel wurde mit einem Fehler beendet." "Details: PortalOS/logs/ports.log"
+      else
+        message "The game stopped with an error." "Details: PortalOS/logs/ports.log"
+      fi
+    fi
+  fi
+  rm -f "${OUT_LOG}"
   exit "${rc}"
 }
 

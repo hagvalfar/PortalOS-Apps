@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packages standalone mkxp-z (aarch64, GLES2, <= GLIBC_2.28) for PortalOS
 # (Trimui Smart Pro TG5040 and Smart Pro S TG5050).
-ID=mkxp-z VERSION=2.4.2.1
+ID=mkxp-z VERSION=2.4.2.2
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "mkxp-z: aarch64 only" >&2; exit 0; }
 
@@ -23,6 +23,14 @@ if find "${BIN_OUT}" -maxdepth 1 -name '*.so*' | grep -q .; then
   mkdir -p "${STAGE}/lib"
   cp -a "${BIN_OUT}"/*.so* "${STAGE}/lib/"
 fi
+
+# 7-Zip (static, official arm64 build) unpacks games that RPG Maker XP
+# packed into one self-extracting .exe (LZX cabinet).
+sz="$(fetch https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-arm64.tar.xz \
+  edcc408aacce77da5223728f2eceb5e9f6dc713b8a9df934ad21e2a7f7560627 7z2606-linux-arm64.tar.xz)"
+tar xJf "${sz}" -C "${STAGE}/bin" 7zzs
+chmod +x "${STAGE}/bin/7zzs"
+tar xJf "${sz}" -O License.txt >"${STAGE}/licenses/7-Zip-License.txt"
 
 # License
 if [[ -f "${CACHE}/mkxp-z-src/LICENSE.txt" ]]; then
