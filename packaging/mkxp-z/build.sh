@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packages standalone mkxp-z (aarch64, GLES2, <= GLIBC_2.28) for PortalOS
 # (Trimui Smart Pro TG5040 and Smart Pro S TG5050).
-ID=mkxp-z VERSION=2.4.2.4
+ID=mkxp-z VERSION=2.4.2.5
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "mkxp-z: aarch64 only" >&2; exit 0; }
 
@@ -35,8 +35,9 @@ tar xJf "${sz}" -O License.txt >"${STAGE}/licenses/7-Zip-License.txt"
 # Preload scripts: PortalOS's message logger and mkxp-z's win32_wrap.rb
 # (CC0), which emulates the Win32API calls of Windows-only game scripts.
 mkdir -p "${STAGE}/preload"
-cp "${RECIPE_DIR}/preload/portal.rb" "${STAGE}/preload/"
-cp "${CACHE}/mkxp-z-src/scripts/preload/win32_wrap.rb" "${STAGE}/preload/"
+cp "${RECIPE_DIR}/preload/portal.rb" "${RECIPE_DIR}/preload/rgss_compat.rb" "${STAGE}/preload/"
+cp "${CACHE}/mkxp-z-src/scripts/preload/win32_wrap.rb" "${CACHE}/mkxp-z-src/scripts/preload/ruby_classic_wrap.rb" \
+  "${STAGE}/preload/"
 
 # License
 if [[ -f "${CACHE}/mkxp-z-src/LICENSE.txt" ]]; then

@@ -155,6 +155,8 @@ run_game() {
   exe="$(exec_name "${game_dir}")"
   [ -n "${exe}" ] && echo "mkxp-z: execName ${exe}" >&2
   OUT_LOG="/tmp/mkxp-z-out.log"
+  # Ended from outside (quit hotkey, power off): keep mkxp-z's output in the log.
+  trap 'rm -f /tmp/stay_awake; cat "${OUT_LOG}" >&2 2>/dev/null; echo "mkxp-z: stopped from outside" >&2; exit 143' TERM INT HUP
   if [ -f "${game_dir}/mkxp.json" ]; then
     cd "${game_dir}" || exit 1
     "${BIN}" >"${OUT_LOG}" 2>&1
@@ -167,9 +169,10 @@ run_game() {
     escaped_dir="$(printf '%s' "${game_dir}" | sed 's/\\/\\\\/g; s/"/\\"/g')"
     extra="\n    \"RTP\": [$(rtp_json "${game_dir}")],"
     [ -n "${exe}" ] && extra="${extra}\n    \"execName\": \"$(printf '%s' "${exe}" | sed 's/\\/\\\\/g; s/"/\\"/g')\","
-    # Preloads: game messages into the log; Win32API calls emulated (win32_wrap).
+    # Preloads: game messages into the log; Ruby 1.8 methods (ruby_classic_wrap);
+    # Win32API calls emulated (win32_wrap); Ruby 1.8 regex escapes (rgss_compat).
     pre=""
-    for f in portal.rb win32_wrap.rb; do
+    for f in portal.rb ruby_classic_wrap.rb win32_wrap.rb rgss_compat.rb; do
       [ -f "${APP_DIR}/preload/${f}" ] && pre="${pre}${pre:+, }\"${APP_DIR}/preload/${f}\""
     done
     [ -n "${pre}" ] && extra="${extra}\n    \"preloadScript\": [${pre}],"
