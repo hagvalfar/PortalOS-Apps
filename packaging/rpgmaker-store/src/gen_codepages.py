@@ -6,11 +6,11 @@ the UTF-8 flag. RPG Maker games from Japan use CP932, games from Spain,
 Portugal or Brazil CP850. The device has no iconv modules and its Python has
 no CJK codecs, so the extractor carries these tables itself.
 
-Run: python3 gen_codepages.py   (needs only the Python standard library)
+Run: python3 src/gen_codepages.py   (needs only the Python standard library)
 """
 from pathlib import Path
 
-out = Path(__file__).resolve().parent / "src" / "codepages.h"
+out = Path(__file__).resolve().parent / "codepages.h"
 
 cp850 = []
 for b in range(0x80, 0x100):
