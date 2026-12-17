@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "id": "drastic",
+  "version": "1.0.0",
+  "type": "app",
+  "name": {
+    "en": "DraStic (NDS Optimized)",
+    "de": "DraStic (NDS Optimiert)"
+  },
+  "description": {
+    "en": "Optimized Nintendo DS launcher for the stock Trimui DraStic emulator (Threaded 3D, Auto-Frameskip, performance CPU governor, 16:9/4:3 layouts & direct Game-tab integration for /Roms/NDS/).",
+    "de": "Optimierter Nintendo-DS-Launcher für das Trimui-DraStic (Threaded 3D, Auto-Frameskip, Performance-CPU-Governor, 16:9-/4:3-Layouts & direkte Game-Tab-Einbindung für /Roms/NDS/)."
+  },
+  "author": "PortalOS",
+  "category": "Emulation",
+  "homepage": "https://github.com/hagvalfar/PortalOS",
+  "license": "MIT",
+  "app": {
+    "launch": "launch.sh"
+  }
+}
