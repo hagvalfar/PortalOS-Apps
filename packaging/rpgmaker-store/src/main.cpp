@@ -1,4 +1,5 @@
-// PortalOS RPG Maker Game Catalog v1.2.4 (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
+// PortalOS RPG Maker Game Catalog v1.3.0 (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
+// - RTP tab: the official Run Time Packages (2000, 2003, XP, VX, VX Ace) by direct download
 // - Downloads & extracts on SD card (never /tmp RAM!) with CA bundle & live progress bar
 // - Direct-DL filter toggle (SELECT) + clear [PC / MTP] guidance for external hosters
 
@@ -162,6 +163,57 @@ uint64_t file_size_bytes(const std::string& path) {
   return st.st_size > 0 ? static_cast<uint64_t>(st.st_size) : 0;
 }
 
+// The official RPG Maker Run Time Packages: graphics and sounds that games
+// without their own copy need. 2000/2003 are NSIS installers (7-Zip opens
+// them), XP/VX/VX Ace Inno Setup installers (innoextract).
+struct RtpItem {
+  const char* title;
+  const char* dir;        // below /Bios/RPGMaker/RTP
+  const char* url;
+  const char* installer;  // the installer inside the .zip; empty: the download is the installer
+  bool inno;
+  int size_mb;
+  const char* marker;     // a folder that only the RTP's root has
+  const char* desc_en;
+  const char* desc_de;
+};
+
+const RtpItem kRtps[] = {
+    {"RPG Maker 2000 RTP", "2000", "https://assets.rpgmakerweb.com/rpg2000_rtp_installer.exe", "", false, 11,
+     "CharSet", "For RPG Maker 2000 games (EasyRPG).", "Für RPG-Maker-2000-Spiele (EasyRPG)."},
+    {"RPG Maker 2003 RTP", "2003", "https://assets.rpgmakerweb.com/rpg2003_rtp_installer.zip",
+     "rpg2003_rtp_installer.exe", false, 13, "CharSet", "For RPG Maker 2003 games (EasyRPG).",
+     "Für RPG-Maker-2003-Spiele (EasyRPG)."},
+    {"RPG Maker XP RTP", "XP", "https://assets.rpgmakerweb.com/xp_rtp104e.exe", "", true, 22, "Graphics",
+     "\"Standard\" RTP for RPG Maker XP games (mkxp-z), e.g. Ao Oni.",
+     "\"Standard\"-RTP für RPG-Maker-XP-Spiele (mkxp-z), z. B. Ao Oni."},
+    {"RPG Maker VX RTP", "VX", "https://assets.rpgmakerweb.com/vx_rtp102e.zip", "RPGVX_RTP/Setup.exe", true, 36,
+     "Graphics", "For RPG Maker VX games (mkxp-z).", "Für RPG-Maker-VX-Spiele (mkxp-z)."},
+    {"RPG Maker VX Ace RTP", "VXAce", "https://assets.rpgmakerweb.com/RPGVXAce_RTP.zip", "RTP100/Setup.exe", true,
+     186, "Graphics", "For RPG Maker VX Ace games (mkxp-z).", "Für RPG-Maker-VX-Ace-Spiele (mkxp-z)."},
+};
+constexpr int kRtpCount = static_cast<int>(sizeof(kRtps) / sizeof(kRtps[0]));
+
+fs::path rtp_dir(const std::string& sd, const RtpItem& r) { return fs::path(sd) / "Bios/RPGMaker/RTP" / r.dir; }
+
+bool rtp_installed(const std::string& sd, const RtpItem& r) {
+  std::error_code ec;
+  return fs::is_directory(rtp_dir(sd, r) / r.marker, ec);
+}
+
+// The folder below root (depth <= 4) that holds the marker folder.
+fs::path find_root_with(const fs::path& root, const std::string& marker, int depth = 0) {
+  std::error_code ec;
+  if (fs::is_directory(root / marker, ec)) return root;
+  if (depth >= 4) return {};
+  for (const auto& e : fs::directory_iterator(root, ec)) {
+    if (!e.is_directory(ec)) continue;
+    fs::path p = find_root_with(e.path(), marker, depth + 1);
+    if (!p.empty()) return p;
+  }
+  return {};
+}
+
 void write_port_stub(const std::string& sd, const GameItem& g) {
   const fs::path ports_dir = fs::path(sd) / "Data" / "ports";
   std::error_code ec;
@@ -272,7 +324,9 @@ int main() {
     all_games.insert(all_games.end(), r2.begin(), r2.end());
   }
 
-  int tab = 0;  // 0=XP/VX/Ace, 1=RM2k DE, 2=RM2k EN
+  constexpr int kTabs = 4;
+  int tab = 0;  // 0=XP/VX/Ace, 1=RM2k DE, 2=RM2k EN, 3=RTP
+  if (const char* t = std::getenv("PORTAL_PREVIEW_TAB")) tab = std::clamp(std::atoi(t), 0, kTabs - 1);  // screenshots
   bool direct_only = false;
   int cursor = 0;
   int scroll = 0;
@@ -294,6 +348,7 @@ int main() {
     std::vector<const GameItem*> out;
     for (const auto& g : all_games) {
       if (direct_only && g.download_url.empty()) continue;
+      if (tab == 3) break;
       if (tab == 0 && !is_rm2k(g)) out.push_back(&g);
       else if (tab == 1 && is_rm2k(g) && g.lang == "de") out.push_back(&g);
       else if (tab == 2 && is_rm2k(g) && g.lang == "en") out.push_back(&g);
@@ -417,6 +472,93 @@ int main() {
     });
   };
 
+  auto start_rtp = [&](const RtpItem& rtp) {
+    if (busy.load()) return;
+    if (worker.joinable()) worker.join();
+    const std::string tmp_root = sd + "/PortalOS/.tmp_rpgm";
+    const std::string file = std::string(rtp.url).substr(std::string(rtp.url).rfind('/') + 1);
+    dl_zip_path = tmp_root + "/" + file;
+    dl_total_bytes.store(static_cast<uint64_t>(rtp.size_mb) * 1024ULL * 1024ULL);
+    unzip_progress.total_files = 0;
+    dl_phase.store(1);
+    busy.store(true);
+    {
+      std::lock_guard<std::mutex> lk(status_mtx);
+      dl_title = rtp.title;
+      status_msg = std::string(tr("Downloading: ", "Lade herunter: ")) + rtp.title;
+    }
+    worker = std::thread([&, rtp, tmp_root]() {
+      const std::string cacert = sd + "/PortalOS/certs/cacert.pem";
+      std::string ca_arg;
+      if (file_size_bytes(cacert) > 0) ca_arg = " --cacert " + shell_quote(cacert);
+      std::system(("rm -rf " + shell_quote(tmp_root) + " && mkdir -p " + shell_quote(tmp_root)).c_str());
+      std::string err;
+      int rc = std::system(("curl -fL --retry 2 --connect-timeout 20 --speed-time 30 --speed-limit 1024" + ca_arg +
+                            " -o " + shell_quote(dl_zip_path) + " " + shell_quote(rtp.url))
+                               .c_str());
+      if (rc != 0) err = "curl exit " + std::to_string(rc);
+      std::string installer = dl_zip_path;
+      std::error_code ec;
+      if (err.empty() && *rtp.installer) {
+        dl_phase.store(2);
+        const std::string zdir = tmp_root + "/zip";
+        fs::create_directories(zdir, ec);
+        std::string zerr;
+        if (!zipx::extract_zip(dl_zip_path, zdir, zerr, &unzip_progress)) {
+          err = "unzip: " + zerr;
+        } else {
+          fs::remove(dl_zip_path, ec);
+          installer = zdir + "/" + rtp.installer;
+        }
+      }
+      const std::string out = tmp_root + "/out";
+      if (err.empty()) {
+        dl_phase.store(3);
+        {
+          std::lock_guard<std::mutex> lk(status_mtx);
+          status_msg = std::string(tr("Unpacking: ", "Entpacke: ")) + rtp.title + "...";
+        }
+        fs::create_directories(out, ec);
+        const std::string tool = app_dir + (rtp.inno ? "/bin/innoextract" : "/bin/7zzs");
+        chmod(tool.c_str(), 0755);
+        const std::string cmd = rtp.inno ? shell_quote(tool) + " -s -q -d " + shell_quote(out) + " " + shell_quote(installer)
+                                         : shell_quote(tool) + " x -y -bd -o" + shell_quote(out) + " " + shell_quote(installer);
+        std::fprintf(stderr, "[rpgmaker-store] Running: %s\n", cmd.c_str());
+        rc = std::system((cmd + " >&2").c_str());
+        if (rc != 0) err = std::string(rtp.inno ? "innoextract" : "7z") + " exit " + std::to_string(rc);
+      }
+      if (err.empty()) {
+        const fs::path src = find_root_with(out, rtp.marker);
+        if (src.empty()) {
+          err = std::string("no ") + rtp.marker + " folder";
+        } else {
+          fs::remove(src / "uninst.exe", ec);
+          fs::remove_all(src / "$PLUGINSDIR", ec);
+          const fs::path dst = rtp_dir(sd, rtp);
+          fs::remove_all(dst, ec);
+          fs::create_directories(dst.parent_path(), ec);
+          fs::rename(src, dst, ec);
+          if (ec) {
+            fs::create_directories(dst, ec);
+            if (std::system(("cp -a " + shell_quote(src.string()) + "/. " + shell_quote(dst.string()) + "/").c_str()) != 0) {
+              fs::remove_all(dst, ec);
+              err = "copy failed";
+            }
+          }
+        }
+      }
+      std::system(("rm -rf " + shell_quote(tmp_root)).c_str());
+      dl_phase.store(0);
+      {
+        std::lock_guard<std::mutex> lk(status_mtx);
+        status_msg = err.empty()
+            ? std::string(tr("Installed: ", "Installiert: ")) + rtp.title + "  →  /Bios/RPGMaker/RTP/" + rtp.dir
+            : std::string(tr("Failed (", "Fehlgeschlagen (")) + err + tr(") — check Wi-Fi & SD space.", ") — WLAN & SD-Speicher prüfen.");
+      }
+      busy.store(false);
+    });
+  };
+
   bool running = true;
   Uint32 last_tick = SDL_GetTicks();
   while (running) {
@@ -463,8 +605,20 @@ int main() {
       if (back && !busy.load()) running = false;
       if (busy.load()) continue;
       if (sel_btn) { direct_only = !direct_only; cursor = 0; scroll = 0; }
-      if (l1) { tab = (tab + 2) % 3; cursor = 0; scroll = 0; }
-      if (r1) { tab = (tab + 1) % 3; cursor = 0; scroll = 0; }
+      if (l1) { tab = (tab + kTabs - 1) % kTabs; cursor = 0; scroll = 0; }
+      if (r1) { tab = (tab + 1) % kTabs; cursor = 0; scroll = 0; }
+      if (tab == 3) {
+        if (up) cursor = (cursor + kRtpCount - 1) % kRtpCount;
+        if (down) cursor = (cursor + 1) % kRtpCount;
+        if (ok) start_rtp(kRtps[cursor]);
+        if (del && rtp_installed(sd, kRtps[cursor])) {
+          std::error_code ec;
+          fs::remove_all(rtp_dir(sd, kRtps[cursor]), ec);
+          std::lock_guard<std::mutex> lk(status_mtx);
+          status_msg = std::string(tr("Removed: ", "Entfernt: ")) + kRtps[cursor].title;
+        }
+        continue;
+      }
       if (up && !list.empty()) cursor = (cursor - 1 + static_cast<int>(list.size())) % static_cast<int>(list.size());
       if (down && !list.empty()) cursor = (cursor + 1) % static_cast<int>(list.size());
       if (ok && !list.empty()) start_download(*list[cursor]);
@@ -477,6 +631,7 @@ int main() {
     }
 
     list = filtered();
+    if (tab == 3) cursor = std::clamp(cursor, 0, kRtpCount - 1);
     constexpr int kRows = 10;
     if (cursor < scroll) scroll = cursor;
     if (cursor >= scroll + kRows) scroll = cursor - kRows + 1;
@@ -488,11 +643,11 @@ int main() {
     draw_text(ren, f_title, tr("RPG Maker Catalog", "RPG Maker Katalog"), 28, 18, L.title);
 
     // Tabs
-    const char* tab_names[3] = {"RM XP / VX / Ace", "RM 2000/2003 (DE)", "RM 2000/2003 (EN)"};
-    for (int i = 0; i < 3; ++i) {
-      const int tx = 380 + i * 226;
-      const SDL_Color on = L.retro ? L.accent[i] : L.tab_on;
-      draw_rect(ren, tx, 16, 214, 42, i == tab ? on : L.tab_off);
+    const char* tab_names[kTabs] = {"XP / VX / Ace", "2000/2003 DE", "2000/2003 EN", "RTP"};
+    const int tab_w[kTabs] = {176, 168, 168, 84};
+    for (int i = 0, tx = 340; i < kTabs; tx += tab_w[i] + 10, ++i) {
+      const SDL_Color on = L.retro ? L.accent[i % 4] : L.tab_on;
+      draw_rect(ren, tx, 16, tab_w[i], 42, i == tab ? on : L.tab_off);
       draw_text(ren, f_small, tab_names[i], tx + 14, 26, i == tab ? L.tab_on_text : L.tab_off_text);
     }
     // Filter badge
@@ -502,7 +657,17 @@ int main() {
 
     // Left list
     portal_retro::panel(ren, L, 28, 92, 740, 560);
-    for (int i = 0; i < kRows && scroll + i < static_cast<int>(list.size()); ++i) {
+    for (int i = 0; tab == 3 && i < kRtpCount; ++i) {
+      const RtpItem& rt = kRtps[i];
+      const int ry = 102 + i * 54;
+      const bool sel = i == cursor;
+      if (sel) portal_retro::select(ren, L, 36, ry, 724, 48, L.select);
+      draw_text(ren, f_item, rt.title, 50, ry + 10, sel ? L.text : L.sub);
+      const bool inst = rtp_installed(sd, rt);
+      draw_text(ren, f_small, inst ? tr("[Installed]", "[Installiert]") : tr("[Direct DL]", "[Direkt-DL]"), 616, ry + 14,
+                inst ? L.good : L.info);
+    }
+    for (int i = 0; tab != 3 && i < kRows && scroll + i < static_cast<int>(list.size()); ++i) {
       const int idx = scroll + i;
       const GameItem& g = *list[idx];
       const int ry = 102 + i * 54;
@@ -517,7 +682,19 @@ int main() {
 
     // Right details panel
     portal_retro::panel(ren, L, 788, 92, 464, 560);
-    if (!list.empty()) {
+    if (tab == 3) {
+      const RtpItem& rt = kRtps[cursor];
+      draw_text(ren, f_title, rt.title, 810, 114, L.text, 420);
+      const std::string meta = std::string("rpgmakerweb.com  •  ~") + std::to_string(rt.size_mb) + " MB";
+      draw_text(ren, f_small, meta, 810, 196, L.warn, 420);
+      draw_text(ren, f_item, g_de ? rt.desc_de : rt.desc_en, 810, 246, L.sub, 420);
+      draw_text(ren, f_small, std::string(tr("Installs to ", "Wird installiert nach ")) + "/Bios/RPGMaker/RTP/" + rt.dir,
+                810, 420, L.dim, 420);
+      draw_text(ren, f_small,
+                rtp_installed(sd, rt) ? tr("Installed. A: reinstall  •  X: remove", "Installiert. A: neu installieren  •  X: entfernen")
+                                      : tr("Press A to download & install the RTP.", "Drücke A zum Herunterladen & Installieren."),
+                810, 560, L.info, 420);
+    } else if (!list.empty()) {
       const GameItem& g = *list[cursor];
       draw_text(ren, f_title, g.title, 810, 114, L.text, 420);
       std::string meta = g.author + "  •  " + g.engine + "  •  ~" + std::to_string(g.size_mb) + " MB";
@@ -555,8 +732,8 @@ int main() {
       }
       const int phase = dl_phase.load();
       draw_text(ren, f_title,
-                phase == 2 ? tr("Extracting Game...", "Entpacke Spiel...")
-                           : tr("Downloading Game...", "Lade Spiel herunter..."),
+                phase >= 2 ? tr("Extracting...", "Entpacke...")
+                           : tr("Downloading...", "Lade herunter..."),
                 260, 240, L.text);
       draw_text(ren, f_item, cur_title, 260, 290, L.info, 760);
 
@@ -575,11 +752,12 @@ int main() {
       } else {
         // Extraction: files and percent of the compressed data.
         const uint32_t files_total = unzip_progress.total_files.load();
-        if (files_total == 0) {
+        if (phase == 3 || files_total == 0) {
           const int sweep_w = 220;
           const int pos = static_cast<int>((SDL_GetTicks() / 5) % (bw - sweep_w));
           draw_rect(ren, bx + pos, by, sweep_w, bh, L.good);
-          draw_text(ren, f_item, tr("Reading ZIP directory...", "Lese ZIP-Verzeichnis..."),
+          draw_text(ren, f_item, phase == 3 ? tr("Unpacking the installer...", "Entpacke den Installer...")
+                                            : tr("Reading ZIP directory...", "Lese ZIP-Verzeichnis..."),
                     260, 404, L.sub);
         } else {
           const uint64_t tot = std::max<uint64_t>(1, unzip_progress.total_bytes.load());

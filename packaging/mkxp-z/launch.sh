@@ -86,13 +86,25 @@ unpack_rgss_exe() {
   return 0
 }
 
-# The RTP folders that exist (mkxp-z quits when a configured one is missing),
-# as JSON list items.
+# The game's engine: XP, VX or VXAce.
+rgss_engine() {
+  d="$1"
+  if [ -f "$d/Game.rgss3a" ] || [ -f "$d/Data/Scripts.rvdata2" ] || ls "$d"/*.rgss3a >/dev/null 2>&1; then
+    echo VXAce
+  elif [ -f "$d/Game.rgss2a" ] || [ -f "$d/Data/Scripts.rvdata" ] || ls "$d"/*.rgss2a >/dev/null 2>&1; then
+    echo VX
+  else
+    echo XP
+  fi
+}
+
+# The installed RTP folders for the game's engine (mkxp-z quits when a
+# configured one is missing), as JSON list items. RTP/<engine> comes from the
+# RPG Maker Catalog's RTP tab; an RTP copied straight into RTP/ counts too.
 rtp_json() {
   first=1
-  for r in "${RTP_DIR}" "${RTP_DIR}/XP" "${RTP_DIR}/VX" "${RTP_DIR}/VXAce"; do
-    [ -d "$r" ] || continue
-    [ -n "$(ls -A "$r" 2>/dev/null)" ] || continue
+  for r in "${RTP_DIR}/$(rgss_engine "$1")" "${RTP_DIR}"; do
+    [ -d "$r/Graphics" ] || [ -d "$r/Audio" ] || continue
     [ "${first}" = 1 ] || printf ', '
     printf '"%s"' "$r"
     first=0
@@ -105,7 +117,7 @@ needs_missing_rtp() {
   exe="$(exec_name "$1")"
   [ -n "${exe}" ] && ini="$1/${exe}.ini"
   grep -q -i '^RTP[0-9]*=..*' "${ini}" 2>/dev/null || grep -q -i '^RTP=..*' "${ini}" 2>/dev/null || return 1
-  [ -z "$(rtp_json)" ]
+  [ -z "$(rtp_json "$1")" ]
 }
 
 run_game() {
@@ -153,7 +165,7 @@ run_game() {
     mkdir -p "${RUN_DIR}"
     # Inject gameFolder into default mkxp.json without modifying the game folder.
     escaped_dir="$(printf '%s' "${game_dir}" | sed 's/\\/\\\\/g; s/"/\\"/g')"
-    extra="\n    \"RTP\": [$(rtp_json)],"
+    extra="\n    \"RTP\": [$(rtp_json "${game_dir}")],"
     [ -n "${exe}" ] && extra="${extra}\n    \"execName\": \"$(printf '%s' "${exe}" | sed 's/\\/\\\\/g; s/"/\\"/g')\","
     # Preloads: game messages into the log; Win32API calls emulated (win32_wrap).
     pre=""
@@ -175,13 +187,13 @@ run_game() {
   if grep -q -i "No such file\|ENOENT\|Unable to find\|Failed to mount\|^\[game message\]\|Error)" "${OUT_LOG}" 2>/dev/null; then
     if needs_missing_rtp "${game_dir}"; then
       if [ "${PORTAL_LANG:-en}" = de ]; then
-        message "Dieses Spiel braucht das RPG Maker XP/VX RTP." \
-          "Kopiere es (Ordner Audio, Graphics, Fonts) vom PC nach" \
-          "  /Bios/RPGMaker/RTP/XP  (VX: .../VX, VX Ace: .../VXAce)."
+        message "Dieses Spiel braucht das RPG Maker $(rgss_engine "${game_dir}") RTP." \
+          "Installiere es im RPG Maker Katalog, Tab RTP," \
+          "oder kopiere es nach /Bios/RPGMaker/RTP/$(rgss_engine "${game_dir}")."
       else
-        message "This game needs the RPG Maker XP/VX RTP." \
-          "Copy it (folders Audio, Graphics, Fonts) from a PC to" \
-          "  /Bios/RPGMaker/RTP/XP  (VX: .../VX, VX Ace: .../VXAce)."
+        message "This game needs the RPG Maker $(rgss_engine "${game_dir}") RTP." \
+          "Install it in the RPG Maker Catalog, RTP tab," \
+          "or copy it to /Bios/RPGMaker/RTP/$(rgss_engine "${game_dir}")."
       fi
     else
       gm="$(grep -a '^\[game message\]' "${OUT_LOG}" | tail -n 1 | cut -c16- | cut -c1-120)"
