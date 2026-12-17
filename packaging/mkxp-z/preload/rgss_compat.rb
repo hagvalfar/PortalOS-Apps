@@ -197,4 +197,39 @@ module PortalCompat
   end
 end
 
-PortalCompat.apply($RGSS_SCRIPTS) if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS.is_a?(Array)
+# Ruby 1.8 methods that later Ruby dropped and RPG Maker XP games still call.
+# Old Pokemon Essentials guards its bitmap cache with Thread.critical: without
+# it every picture fails to load and windows end up without a skin.
+class Thread
+  class << self
+    def critical; @portal_critical || false; end unless method_defined?(:critical)
+    def critical=(v); @portal_critical = v; end unless method_defined?(:critical=)
+  end
+end
+
+class Array
+  # Ruby 1.8: number of non-nil elements.
+  def nitems; count { |x| !x.nil? }; end unless method_defined?(:nitems)
+end
+
+module PortalCompat
+  # ENV["TEMP"]+"\\name": a Windows path separator; on Linux that would be a
+  # file in / instead of in the temp folder.
+  TEMP_PATH = /(ENV\[["'](?:TEMP|TMP)["']\]\s*\+\s*["'])\\\\/n
+
+  def self.fix_temp_paths(scripts)
+    scripts.each_with_index do |s, i|
+      next unless s.is_a?(Array) && s[3].is_a?(String)
+      t = s[3].b
+      next unless t =~ TEMP_PATH
+      s[3] = t.gsub(TEMP_PATH) { "#{$1}/" }.force_encoding(s[3].encoding)
+      STDOUT.puts("[rgss_compat] #{format('%03d:%s', i, s[1].to_s)}: TEMP paths use /")
+    end
+    STDOUT.flush
+  end
+end
+
+if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS.is_a?(Array)
+  PortalCompat.apply($RGSS_SCRIPTS)
+  PortalCompat.fix_temp_paths($RGSS_SCRIPTS)
+end

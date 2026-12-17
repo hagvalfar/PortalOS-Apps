@@ -138,6 +138,8 @@ run_game() {
   export SDL_OPENGL_ES_DRIVER=1
   pick_video_driver
   export HOME="${SD}/Data/home"
+  # Windows names some game scripts read (Pokemon Essentials: Dir.chdir(ENV["TEMP"])).
+  export TEMP=/tmp TMP=/tmp
   mkdir -p "${HOME}"
 
   # Keep PortalOS awake while playing.
