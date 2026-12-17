@@ -329,7 +329,7 @@ if defined?(Win32API_Impl) && defined?(common_keystate)
 end
 
 # Marshal.load from a game's own string stream (Essentials' StringInput has
-# getc and read but no getbyte, which Ruby 1.9+ needs): read through an
+# getc and read but no working getbyte, which Ruby 1.9+ needs): read through an
 # adapter over its string and leave the stream after the loaded object.
 module PortalCompat
   class MarshalPort
@@ -347,10 +347,11 @@ module PortalCompat
     end
   end
 
+  # Essentials' StringInput subclasses IO without opening one: its inherited
+  # IO#getbyte raises "uninitialized stream".
   def self.string_stream?(port)
-    !port.is_a?(String) && !port.is_a?(IO) && !port.respond_to?(:getbyte) &&
-      port.respond_to?(:string) && port.respond_to?(:pos) && port.respond_to?(:pos=) &&
-      port.string.is_a?(String)
+    !port.is_a?(String) && port.respond_to?(:string) &&
+      port.respond_to?(:pos) && port.respond_to?(:pos=) && port.string.is_a?(String)
   end
 end
 
@@ -412,8 +413,66 @@ module PortalCompat
   end
 end
 
+module PortalCompat
+  # Essentials' StringInput#getc returns @string[@pos]: a byte as Integer in
+  # Ruby 1.8, a one-character String now. Its each_byte, and so fgetb, fgetw
+  # and every read of the game data (dexdata, ...) are built on it. After
+  # the script that defines it, getc returns the byte again.
+  STRINGINPUT_GETC = <<~'RUBY'
+
+    class StringInput # PortalOS: Ruby 1.8 getc
+      def getc
+        raise IOError, 'closed stream' if @closed
+        ch = @string.getbyte(@pos)
+        @pos += 1
+        @pos += 1 if @pos == @string.bytesize
+        ch
+      end
+    end
+  RUBY
+
+  def self.fix_stringinput(scripts)
+    scripts.each_with_index do |s, i|
+      next unless s.is_a?(Array) && s[3].is_a?(String)
+      t = s[3].b
+      next unless t =~ /^class StringInput\b/ && t =~ /^\s*ch\s*=\s*@string\[@pos\]\s*$/
+      s[3] = (t + STRINGINPUT_GETC).force_encoding(s[3].encoding)
+      STDOUT.puts("[rgss_compat] #{format('%03d:%s', i, s[1].to_s)}: StringInput#getc returns bytes")
+    end
+    STDOUT.flush
+  end
+end
+
+module PortalCompat
+  # Pokemon Essentials for RPG Maker XP draws DEFAULTSCREENWIDTH x
+  # DEFAULTSCREENHEIGHT (512x384) into RGSS's fixed 640x480 screen and, on
+  # Windows, shrinks the window to it; its Graphics.width/height report that
+  # size. mkxp-z showed the whole 640x480 screen: the game small in a corner.
+  # After the script that sets those constants, the screen gets their size.
+  RESIZE_SCREEN = ::Graphics.method(:resize_screen) if defined?(::Graphics) && ::Graphics.respond_to?(:resize_screen)
+
+  def self.essentials_screen(w, h)
+    return unless defined?(RESIZE_SCREEN) && w.is_a?(Numeric) && h.is_a?(Numeric)
+    return unless w.between?(160, 1920) && h.between?(120, 1080)
+    RESIZE_SCREEN.call(w.to_i, h.to_i)
+    STDOUT.puts("[rgss_compat] Essentials screen #{w.to_i}x#{h.to_i}")
+    STDOUT.flush
+  end
+
+  def self.fix_essentials_screen(scripts)
+    texts = scripts.map { |s| s.is_a?(Array) && s[3].is_a?(String) ? s[3].b : "" }
+    return unless texts.any? { |t| t.include?("alias oldresizescreen resize_screen") }
+    i = texts.index { |t| t =~ /^\s*DEFAULTSCREENWIDTH\s*=/ && t =~ /^\s*DEFAULTSCREENHEIGHT\s*=/ }
+    return unless i
+    s = scripts[i]
+    s[3] = (texts[i] + "\nPortalCompat.essentials_screen(DEFAULTSCREENWIDTH, DEFAULTSCREENHEIGHT) if defined?(PortalCompat) # PortalOS\n").force_encoding(s[3].encoding)
+  end
+end
+
 if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS.is_a?(Array)
+  PortalCompat.fix_essentials_screen($RGSS_SCRIPTS)
   PortalCompat.apply($RGSS_SCRIPTS)
   PortalCompat.fix_temp_paths($RGSS_SCRIPTS)
   PortalCompat.fix_fmodex($RGSS_SCRIPTS)
+  PortalCompat.fix_stringinput($RGSS_SCRIPTS)
 end
