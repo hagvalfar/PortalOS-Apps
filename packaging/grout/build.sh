@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Grout 5.4.1.0: the upstream NextUI pak, unchanged, plus the PortalOS
 # manifest and portal-launch.sh. aarch64 only.
-ID=grout VERSION=5.4.1.0
+ID=grout VERSION=5.4.1.1  # 5.4.1.0 + PortalOS revision 1: TG5040 detection
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "grout: aarch64 only" >&2; exit 0; }
 stage

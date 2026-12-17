@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # itch.io 1.1.1: the upstream NextUI pak, unchanged, plus the PortalOS
 # manifest and portal-launch.sh. aarch64 only.
-ID=itchio VERSION=1.1.1
+ID=itchio VERSION=1.1.1.1  # 1.1.1 + PortalOS revision 1: TG5040 detection
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "itchio: aarch64 only" >&2; exit 0; }
 stage

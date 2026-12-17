@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "audiobookshelf",
-  "version": "0.4.1",
+  "version": "0.4.1.1",
   "type": "app",
   "name": {
     "en": "Audiobookshelf",

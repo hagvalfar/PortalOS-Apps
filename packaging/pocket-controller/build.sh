@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pocket Controller 0.3.0: binaries and assets of the upstream pak, with a
 # PortalOS launcher. aarch64 only.
-ID=pocket-controller VERSION=0.3.0
+ID=pocket-controller VERSION=0.3.0.1  # 0.3.0 + PortalOS revision 1: TG5040 detection
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "pocket-controller: aarch64 only" >&2; exit 0; }
 stage
