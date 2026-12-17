@@ -59,17 +59,26 @@ if ! command -v python3 >/dev/null 2>&1; then
       rm -f "${CACHE}/${PY_TGZ}"
       fail "Python-Download beschädigt (Prüfsumme). Bitte erneut starten." "Python download damaged (checksum). Please start again."
     fi
+    # FAT has no symlinks (the archive has a few): unpack in RAM, trim,
+    # replace the links, then copy to the card.
     echo "unpacking python to ${PYDIR}" >&2
-    rm -rf "${PYDIR}" "${PM}/python.tmp" && mkdir -p "${PM}/python.tmp" &&
-      gzip -dc "${CACHE}/${PY_TGZ}" | tar -xf - -C "${PM}/python.tmp" &&
-      mv "${PM}/python.tmp/python" "${PYDIR}" ||
-      { rm -rf "${PM}/python.tmp"; fail "Python konnte nicht entpackt werden (Karte voll?)." "Could not unpack python (card full?)."; }
-    rm -rf "${PM}/python.tmp"
-    # Not needed by PortMaster: tests, IDLE, Tk, headers.
-    L="${PYDIR}/lib/python3.11"
+    T=/tmp/portal-python
+    rm -rf "${T}" "${PYDIR}" "${PM}/python.tmp" && mkdir -p "${T}" &&
+      gzip -dc "${CACHE}/${PY_TGZ}" | tar -xf - -C "${T}" ||
+      { rm -rf "${T}"; fail "Python konnte nicht entpackt werden (zu wenig RAM?)." "Could not unpack python (out of memory?)."; }
+    # Not needed by PortMaster: tests, IDLE, Tk, headers, terminfo, man pages.
+    L="${T}/python/lib/python3.11"
     rm -rf "${L}/test" "${L}/idlelib" "${L}/tkinter" "${L}/turtledemo" "${L}/lib2to3" "${L}/ensurepip" \
-      "${PYDIR}/include" "${PYDIR}/share" 2>/dev/null
-    chmod +x "${PYDIR}/bin/"* 2>/dev/null
+      "${L}"/lib-dynload/_tkinter* "${T}/python/lib/"libtcl* "${T}/python/lib/"libtk* \
+      "${T}/python/include" "${T}/python/share" 2>/dev/null
+    find "${T}/python" -type l -exec rm -f {} \; 2>/dev/null
+    for n in python3 python; do
+      printf '#!/bin/sh\nexec "${0%%/*}/python3.11" "$@"\n' > "${T}/python/bin/${n}"
+    done
+    chmod +x "${T}/python/bin/"* 2>/dev/null
+    cp -r "${T}/python" "${PM}/python.tmp" && mv "${PM}/python.tmp" "${PYDIR}" ||
+      { rm -rf "${T}" "${PM}/python.tmp"; fail "Python konnte nicht kopiert werden (Karte voll?)." "Could not copy python (card full?)."; }
+    rm -rf "${T}"
     rm -f "${CACHE}/${PY_TGZ}"
     sync
   fi
