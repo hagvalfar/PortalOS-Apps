@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PortMaster, TrimUI edition (PortsMaster/PortMaster-GUI release
 # 2026.12.14-0830, MIT), bundled as is and unpacked on first start.
-ID=portmaster VERSION=2026.12.21
+ID=portmaster VERSION=2026.12.22
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "portmaster: aarch64 only" >&2; exit 0; }
 stage
@@ -33,9 +33,15 @@ unzip -p "${zip}" Apps/PortMaster/PortMaster/pylibs.zip >"${pyl}/pylibs.zip"
 unzip -q "${pyl}/pylibs.zip" 'pylibs/default_theme/*' -d "${pyl}"
 python3 "${RECIPE_DIR}/theme/make_theme.py" "${pyl}/pylibs/default_theme/theme.json" "${TH}/theme.json"
 cp "${pyl}/pylibs/default_theme/"{buttons.png,no-image.jpg,pointenfedde.png} "${TH}/"
+# PortalRetro theme: one colour scheme per PortalRetro theme of PortalOS.
+TR="${STAGE}/theme/portalretro"
+python3 "${RECIPE_DIR}/theme/make_retro_theme.py" "${pyl}/pylibs/default_theme/theme.json" "${TR}"
+cp "${pyl}/pylibs/default_theme/"{buttons.png,no-image.jpg,pointenfedde.png} "${TR}/"
+cp "${RECIPE_DIR}/theme/"{PortalSans.ttf,PixelifySans.ttf,scroll.wav} "${TR}/"
 rm -rf "${pyl}"
 python3 "${RECIPE_DIR}/theme/make_background.py" "${TH}/background.png"
 cp "${RECIPE_DIR}/theme/"{PortalSans.ttf,scroll.wav,screenshot.png} "${TH}/"
 cp "${RECIPE_DIR}/theme/OFL.txt" "${STAGE}/licenses/PortalSans-OFL.txt"
+cp "${RECIPE_DIR}/theme/OFL-PixelifySans.txt" "${STAGE}/licenses/PixelifySans-OFL.txt"
 
 finish

@@ -140,32 +140,52 @@ if [ ! -f "${SITE}/.portalos-pyext-1" ]; then
     fail "Python-Module konnten nicht kopiert werden (Karte voll?)." "Could not copy the python modules (card full?)."
 fi
 
-# The PortalOS theme (XMB look). It is refreshed when the app brings a new
-# one, and chosen once, only while PortMaster still uses its default theme.
-TH_SRC="./theme/portalos"
-TH_DST="${PMC}/themes/portalos"
-if [ -f "${TH_SRC}/theme.json" ]; then
+# The PortalOS themes: "portalos" (XMB look) and "portalretro" (PortalRetro
+# look, one colour scheme per PortalRetro theme). They are refreshed when the
+# app brings new ones. PortMaster follows the interface of PortalOS: the
+# PortalRetro theme and its scheme on PortalRetro (always on the Brick), the
+# XMB theme on the XMB. A theme the user picked in PortMaster stays.
+for th in portalos portalretro; do
+  TH_SRC="./theme/${th}"
+  TH_DST="${PMC}/themes/${th}"
+  [ -f "${TH_SRC}/theme.json" ] || continue
   if [ "$(md5sum <"${TH_SRC}/theme.json")" != "$(md5sum 2>/dev/null <"${TH_DST}/theme.json")" ]; then
-    echo "installing the PortalOS theme" >&2
+    echo "installing the PortMaster theme ${th}" >&2
     mkdir -p "${PMC}/themes" && rm -rf "${TH_DST}" && cp -r "${TH_SRC}" "${TH_DST}"
   fi
-  CFG="${PMC}/config/config.json"
-  if [ -f "${CFG}" ] && [ ! -f "${PMC}/config/.portalos-theme" ]; then
-    python3 - "${CFG}" <<'PY' && : >"${PMC}/config/.portalos-theme"
-import json, sys
-p = sys.argv[1]
+done
+CFG="${PMC}/config/config.json"
+PCONF="${PORTAL_SDCARD:-/mnt/SDCARD}/PortalOS/portal.conf"
+PDEV="$(cat "${PORTAL_SDCARD:-/mnt/SDCARD}/PortalOS/ota_device.txt" 2>/dev/null)"
+UI="$(sed -n 's/^boot_ui=//p' "${PCONF}" 2>/dev/null | head -n 1)"
+RETRO_THEME="$(sed -n 's/^brick_theme=//p' "${PCONF}" 2>/dev/null | head -n 1)"
+[ "${PDEV}" = tg3040 ] && UI=brick
+if [ -f "${CFG}" ] && [ -f "${PMC}/themes/portalretro/theme.json" ]; then
+  python3 - "${CFG}" "${UI}" "${RETRO_THEME}" <<'PY'
+import json, os, sys
+p, ui, retro = sys.argv[1], sys.argv[2], sys.argv[3] or "portal"
+# PortalRetro theme ids of PortalOS -> colour schemes of the theme.
+schemes = {
+    "portal": "Portal", "pixel": "Pixel 16", "lcd": "Green LCD", "pocket": "Pocket Grey",
+    "redcream": "Red & Cream", "super": "Super Lilac", "mega": "Mega Black", "disc": "Grey Disc",
+    "swirl": "Swirl Orange", "redvision": "Red Vision", "neon": "Arcade Neon", "outrun": "Outrun",
+    "amber": "CRT Amber", "phosphor": "CRT Phosphor", "wood": "Woodgrain",
+}
 with open(p) as f:
     cfg = json.load(f)
-if cfg.get("theme", "default_theme") == "default_theme":
-    cfg["theme"] = "portalos"
-    cfg["theme-scheme"] = "PortalOS"
+if cfg.get("theme", "default_theme") not in ("default_theme", "portalos", "portalretro"):
+    sys.exit(0)
+if ui == "brick":
+    want = ("portalretro", schemes.get(retro, "Portal"))
+else:
+    want = ("portalos", "PortalOS")
+if (cfg.get("theme"), cfg.get("theme-scheme")) != want:
+    cfg["theme"], cfg["theme-scheme"] = want
     with open(p + ".tmp", "w") as f:
         json.dump(cfg, f, indent=4, sort_keys=True)
-    import os
     os.replace(p + ".tmp", p)
-    print("PortMaster theme set to PortalOS", file=sys.stderr)
+    print("PortMaster theme set to %s (%s)" % want, file=sys.stderr)
 PY
-  fi
 fi
 
 # PortMasterDialog keeps its pipes in /dev/shm, which the stock firmware lacks.
