@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-ID=rpgmaker-store VERSION=1.2.3
+ID=rpgmaker-store VERSION=1.2.4
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "rpgmaker-store: aarch64 only" >&2; exit 0; }
 
@@ -10,6 +10,7 @@ mkdir -p "${BIN_OUT}"
 echo "[rpgmaker-store] Cross-compiling in ${TOOLCHAIN_IMAGE}..."
 docker run --rm \
   -v "${RECIPE_DIR}/src:/src:ro" \
+  -v "${REPO_ROOT}/packaging/lib:/plib:ro" \
   -v "${BIN_OUT}:/out" \
   "${TOOLCHAIN_IMAGE}" \
   bash -lc '
@@ -18,7 +19,7 @@ docker run --rm \
     TBIN="/opt/aarch64-nextui-linux-gnu/bin"
     "${TBIN}/aarch64-nextui-linux-gnu-g++" \
       --sysroot="${SYSROOT}" -O2 -mcpu=cortex-a53 -std=c++17 -pthread \
-      -I"${SYSROOT}/usr/include/SDL2" -I/opt/aarch64-nextui-linux-gnu/include \
+      -I"${SYSROOT}/usr/include/SDL2" -I/opt/aarch64-nextui-linux-gnu/include -I/plib \
       /src/main.cpp -o /out/rpgmaker-store \
       -L"${SYSROOT}/usr/lib" -lSDL2 -lSDL2_ttf -lz -lpthread -lstdc++fs
     "${TBIN}/aarch64-nextui-linux-gnu-strip" /out/rpgmaker-store

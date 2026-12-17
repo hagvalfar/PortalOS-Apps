@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "portal-sync",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "type": "app",
   "name": {
     "en": "PortalOS Sync",

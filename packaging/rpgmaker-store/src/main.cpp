@@ -1,4 +1,4 @@
-// PortalOS RPG Maker Game Catalog v1.2.3 (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
+// PortalOS RPG Maker Game Catalog v1.2.4 (native SDL2 + SDL2_ttf, <= GLIBC_2.28)
 // - Downloads & extracts on SD card (never /tmp RAM!) with CA bundle & live progress bar
 // - Direct-DL filter toggle (SELECT) + clear [PC / MTP] guidance for external hosters
 
@@ -24,6 +24,7 @@
 
 #include <zlib.h>
 
+#include "portal_retro.hpp"
 #include "zip_extract.hpp"
 
 namespace fs = std::filesystem;
@@ -183,9 +184,7 @@ void write_port_stub(const std::string& sd, const GameItem& g) {
 }
 
 void draw_rect(SDL_Renderer* r, int x, int y, int w, int h, SDL_Color c) {
-  SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
-  SDL_Rect rc{x, y, w, h};
-  SDL_RenderFillRect(r, &rc);
+  portal_retro::fill(r, x, y, w, h, c);
 }
 
 void draw_text(SDL_Renderer* r, TTF_Font* font, const std::string& txt, int x, int y,
@@ -201,13 +200,36 @@ void draw_text(SDL_Renderer* r, TTF_Font* font, const std::string& txt, int x, i
   SDL_FreeSurface(s);
 }
 
-TTF_Font* open_font(const std::string& sd, int sz) {
-  const std::vector<std::string> paths = {
-      sd + "/PortalOS/assets/fonts/PortalSans.ttf",
-      "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-      "/usr/trimui/res/skin/font.ttf",
-  };
-  for (const auto& p : paths) {
+// The catalog's own colours (kept when PortalOS does not use PortalRetro).
+portal_retro::Look classic_look() {
+  portal_retro::Look l;
+  l.bg = {12, 16, 26, 255};
+  l.header = {18, 26, 44, 255};
+  l.title = {240, 246, 255, 255};
+  l.text = {245, 248, 255, 255};
+  l.sub = {220, 228, 240, 255};
+  l.dim = {160, 175, 200, 255};
+  l.panel = {18, 24, 38, 255};
+  l.select = {46, 98, 178, 255};
+  l.tab_on = {56, 132, 235, 255};
+  l.tab_on_text = {245, 248, 255, 255};
+  l.tab_off = {28, 38, 60, 255};
+  l.tab_off_text = {245, 248, 255, 255};
+  l.good = {74, 222, 128, 255};
+  l.info = {125, 211, 252, 255};
+  l.warn = {140, 190, 245, 255};
+  l.bad = {255, 140, 140, 255};
+  l.track = {34, 46, 72, 255};
+  l.fill = {64, 168, 255, 255};
+  l.footer = {16, 22, 36, 255};
+  l.footer_text = {175, 190, 215, 255};
+  l.overlay = {0, 0, 0, 190};
+  l.dialog = {22, 30, 48, 255};
+  return l;
+}
+
+TTF_Font* open_font(const std::string& sd, int sz, const portal_retro::Look& look) {
+  for (const auto& p : portal_retro::font_paths(look, sd)) {
     if (TTF_Font* f = TTF_OpenFont(p.c_str(), sz)) return f;
   }
   return nullptr;
@@ -237,9 +259,10 @@ int main() {
     }
   }
 
-  TTF_Font* f_title = open_font(sd, 30);
-  TTF_Font* f_item = open_font(sd, 22);
-  TTF_Font* f_small = open_font(sd, 17);
+  const portal_retro::Look L = portal_retro::load(sd, classic_look());
+  TTF_Font* f_title = open_font(sd, 30, L);
+  TTF_Font* f_item = open_font(sd, 22, L);
+  TTF_Font* f_small = open_font(sd, 17, L);
 
   std::vector<GameItem> all_games;
   {
@@ -458,72 +481,73 @@ int main() {
     if (cursor < scroll) scroll = cursor;
     if (cursor >= scroll + kRows) scroll = cursor - kRows + 1;
 
-    // Render
-    draw_rect(ren, 0, 0, 1280, 720, {12, 16, 26, 255});
-    draw_rect(ren, 0, 0, 1280, 74, {18, 26, 44, 255});
-    draw_text(ren, f_title, tr("RPG Maker Catalog", "RPG Maker Katalog"), 28, 18, {240, 246, 255, 255});
+    // Render (PortalRetro look when PortalOS uses it, see portal_retro.hpp)
+    using portal_retro::alpha;
+    portal_retro::background(ren, L, 1280, 720);
+    portal_retro::header(ren, L, 1280, 74);
+    draw_text(ren, f_title, tr("RPG Maker Catalog", "RPG Maker Katalog"), 28, 18, L.title);
 
     // Tabs
     const char* tab_names[3] = {"RM XP / VX / Ace", "RM 2000/2003 (DE)", "RM 2000/2003 (EN)"};
     for (int i = 0; i < 3; ++i) {
       const int tx = 380 + i * 226;
-      SDL_Color bg = (i == tab) ? SDL_Color{56, 132, 235, 255} : SDL_Color{28, 38, 60, 255};
-      draw_rect(ren, tx, 16, 214, 42, bg);
-      draw_text(ren, f_small, tab_names[i], tx + 14, 26, {245, 248, 255, 255});
+      const SDL_Color on = L.retro ? L.accent[i] : L.tab_on;
+      draw_rect(ren, tx, 16, 214, 42, i == tab ? on : L.tab_off);
+      draw_text(ren, f_small, tab_names[i], tx + 14, 26, i == tab ? L.tab_on_text : L.tab_off_text);
     }
     // Filter badge
-    SDL_Color fbg = direct_only ? SDL_Color{16, 145, 108, 255} : SDL_Color{34, 44, 68, 255};
-    draw_rect(ren, 1068, 16, 188, 42, fbg);
+    draw_rect(ren, 1068, 16, 188, 42, direct_only ? (L.retro ? L.accent[3] : SDL_Color{16, 145, 108, 255}) : L.tab_off);
     draw_text(ren, f_small, direct_only ? tr("Filter: Direct DL", "Filter: Direkt-DL") : tr("Filter: All Games", "Filter: Alle"),
-              1082, 26, {245, 248, 255, 255});
+              1082, 26, direct_only ? L.tab_on_text : L.tab_off_text);
 
     // Left list
-    draw_rect(ren, 28, 92, 740, 560, {18, 24, 38, 255});
+    portal_retro::panel(ren, L, 28, 92, 740, 560);
     for (int i = 0; i < kRows && scroll + i < static_cast<int>(list.size()); ++i) {
       const int idx = scroll + i;
       const GameItem& g = *list[idx];
       const int ry = 102 + i * 54;
       const bool sel = (idx == cursor);
-      if (sel) draw_rect(ren, 36, ry, 724, 48, {46, 98, 178, 255});
-      draw_text(ren, f_item, g.title, 50, ry + 10, {245, 248, 255, 255});
+      if (sel) portal_retro::select(ren, L, 36, ry, 724, 48, L.select);
+      draw_text(ren, f_item, g.title, 50, ry + 10, sel ? L.text : L.sub);
       std::string badge = is_installed(sd, g) ? tr("[Installed]", "[Installiert]")
                         : (!g.download_url.empty() ? tr("[Direct DL]", "[Direkt-DL]") : "[PC / MTP]");
-      SDL_Color bc = is_installed(sd, g) ? SDL_Color{74, 222, 128, 255}
-                   : (!g.download_url.empty() ? SDL_Color{125, 211, 252, 255} : SDL_Color{170, 180, 200, 255});
+      SDL_Color bc = is_installed(sd, g) ? L.good : (!g.download_url.empty() ? L.info : L.dim);
       draw_text(ren, f_small, badge, 616, ry + 14, bc);
     }
 
     // Right details panel
-    draw_rect(ren, 788, 92, 464, 560, {18, 24, 38, 255});
+    portal_retro::panel(ren, L, 788, 92, 464, 560);
     if (!list.empty()) {
       const GameItem& g = *list[cursor];
-      draw_text(ren, f_title, g.title, 810, 114, {255, 255, 255, 255}, 420);
+      draw_text(ren, f_title, g.title, 810, 114, L.text, 420);
       std::string meta = g.author + "  •  " + g.engine + "  •  ~" + std::to_string(g.size_mb) + " MB";
-      draw_text(ren, f_small, meta, 810, 196, {140, 190, 245, 255}, 420);
-      draw_text(ren, f_item, g_de ? g.desc_de : g.desc_en, 810, 246, {220, 228, 240, 255}, 420);
+      draw_text(ren, f_small, meta, 810, 196, L.warn, 420);
+      draw_text(ren, f_item, g_de ? g.desc_de : g.desc_en, 810, 246, L.sub, 420);
       std::string hint = !g.download_url.empty()
           ? tr("Press A to download & install directly on SD.", "Drücke A zum direkten Herunterladen & Installieren.")
           : tr("External host (PC / MTP). Press A for link & folder.", "Externer Hoster (PC / MTP). Drücke A für Link & Ordner.");
-      draw_text(ren, f_small, hint, 810, 560, {125, 211, 252, 255}, 420);
+      draw_text(ren, f_small, hint, 810, 560, L.info, 420);
     }
 
     // Bottom status bar
-    draw_rect(ren, 0, 666, 1280, 54, {16, 22, 36, 255});
+    draw_rect(ren, 0, 666, 1280, 54, L.footer);
+    if (L.retro) draw_rect(ren, 0, 666, 1280, 1, alpha(L.dim, 120));
     {
       std::lock_guard<std::mutex> lk(status_mtx);
       if (!status_msg.empty()) {
-        draw_text(ren, f_small, status_msg, 32, 682, {134, 239, 172, 255});
+        draw_text(ren, f_small, status_msg, 32, 682, L.good);
       } else {
         draw_text(ren, f_small, tr("A: Install / Info  •  X: Remove  •  L1/R1: Tab  •  SELECT: Direct-DL Filter  •  B: Exit",
                                    "A: Installieren / Info  •  X: Entfernen  •  L1/R1: Tab  •  SELECT: Direkt-DL Filter  •  B: Beenden"),
-                  32, 682, {175, 190, 215, 255});
+                  32, 682, L.footer_text);
       }
     }
 
     // Live Download / Extract Progress Overlay
     if (busy.load()) {
-      draw_rect(ren, 0, 0, 1280, 720, {0, 0, 0, 190});
-      draw_rect(ren, 220, 210, 840, 300, {20, 28, 46, 255});
+      draw_rect(ren, 0, 0, 1280, 720, L.overlay);
+      if (L.retro) portal_retro::panel(ren, L, 220, 210, 840, 300);
+      else draw_rect(ren, 220, 210, 840, 300, L.dialog);
       std::string cur_title;
       {
         std::lock_guard<std::mutex> lk(status_mtx);
@@ -533,53 +557,55 @@ int main() {
       draw_text(ren, f_title,
                 phase == 2 ? tr("Extracting Game...", "Entpacke Spiel...")
                            : tr("Downloading Game...", "Lade Spiel herunter..."),
-                260, 240, {255, 255, 255, 255});
-      draw_text(ren, f_item, cur_title, 260, 290, {150, 210, 255, 255}, 760);
+                260, 240, L.text);
+      draw_text(ren, f_item, cur_title, 260, 290, L.info, 760);
 
       // Progress bar
       const int bx = 260, by = 355, bw = 760, bh = 28;
-      draw_rect(ren, bx, by, bw, bh, {34, 46, 72, 255});
+      draw_rect(ren, bx, by, bw, bh, L.track);
       if (phase == 1) {
         const uint64_t got = file_size_bytes(dl_zip_path);
         const uint64_t tot = std::max<uint64_t>(1, dl_total_bytes.load());
         const double frac = std::min(1.0, static_cast<double>(got) / static_cast<double>(tot));
-        draw_rect(ren, bx, by, std::max(8, static_cast<int>(bw * frac)), bh, {64, 168, 255, 255});
+        draw_rect(ren, bx, by, std::max(8, static_cast<int>(bw * frac)), bh, L.fill);
         char pbuf[128];
         std::snprintf(pbuf, sizeof(pbuf), "%.1f MB / %.1f MB  (%d%%)",
                       got / (1024.0 * 1024.0), tot / (1024.0 * 1024.0), static_cast<int>(frac * 100.0));
-        draw_text(ren, f_item, pbuf, 260, 404, {225, 236, 250, 255});
+        draw_text(ren, f_item, pbuf, 260, 404, L.sub);
       } else {
         // Extraction: files and percent of the compressed data.
         const uint32_t files_total = unzip_progress.total_files.load();
         if (files_total == 0) {
           const int sweep_w = 220;
           const int pos = static_cast<int>((SDL_GetTicks() / 5) % (bw - sweep_w));
-          draw_rect(ren, bx + pos, by, sweep_w, bh, {74, 222, 128, 255});
+          draw_rect(ren, bx + pos, by, sweep_w, bh, L.good);
           draw_text(ren, f_item, tr("Reading ZIP directory...", "Lese ZIP-Verzeichnis..."),
-                    260, 404, {225, 236, 250, 255});
+                    260, 404, L.sub);
         } else {
           const uint64_t tot = std::max<uint64_t>(1, unzip_progress.total_bytes.load());
           const double frac = std::min(1.0, static_cast<double>(unzip_progress.done_bytes.load()) /
                                                 static_cast<double>(tot));
-          draw_rect(ren, bx, by, std::max(8, static_cast<int>(bw * frac)), bh, {74, 222, 128, 255});
+          draw_rect(ren, bx, by, std::max(8, static_cast<int>(bw * frac)), bh, L.good);
           char pbuf[128];
           std::snprintf(pbuf, sizeof(pbuf), tr("%u / %u files  (%d%%)", "%u / %u Dateien  (%d%%)"),
                         unzip_progress.done_files.load(), files_total, static_cast<int>(frac * 100.0));
-          draw_text(ren, f_item, pbuf, 260, 404, {225, 236, 250, 255});
+          draw_text(ren, f_item, pbuf, 260, 404, L.sub);
         }
       }
       draw_text(ren, f_small, tr("Do not power off while installing.", "Gerät während der Installation nicht ausschalten."),
-                260, 462, {160, 175, 200, 255});
+                260, 462, L.dim);
     }
 
     if (modal_open) {
-      draw_rect(ren, 0, 0, 1280, 720, {0, 0, 0, 190});
-      draw_rect(ren, 170, 130, 940, 460, {22, 30, 48, 255});
-      draw_text(ren, f_title, modal_title, 206, 160, {255, 255, 255, 255}, 868);
-      draw_text(ren, f_item, modal_body, 206, 222, {215, 226, 244, 255}, 868);
-      draw_text(ren, f_small, tr("Press A or B to close", "Drücke A oder B zum Schließen"), 206, 544, {125, 211, 252, 255});
+      draw_rect(ren, 0, 0, 1280, 720, L.overlay);
+      if (L.retro) portal_retro::panel(ren, L, 170, 130, 940, 460);
+      else draw_rect(ren, 170, 130, 940, 460, L.dialog);
+      draw_text(ren, f_title, modal_title, 206, 160, L.text, 868);
+      draw_text(ren, f_item, modal_body, 206, 222, L.sub, 868);
+      draw_text(ren, f_small, tr("Press A or B to close", "Drücke A oder B zum Schließen"), 206, 544, L.info);
     }
 
+    if (portal_retro::screenshot_due(ren)) running = false;
     SDL_RenderPresent(ren);
     const Uint32 now = SDL_GetTicks();
     if (now - last_tick < 16) SDL_Delay(16 - (now - last_tick));

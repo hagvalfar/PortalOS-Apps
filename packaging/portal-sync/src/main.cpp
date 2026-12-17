@@ -28,6 +28,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "portal_retro.hpp"
+
 namespace fs = std::filesystem;
 
 namespace {
@@ -588,15 +590,30 @@ std::vector<Peer> discover_peers(const std::string& usb_helper) {
 // ---- Simple SDL2 Drawing Helpers ------------------------------------------
 
 void draw_rect(SDL_Renderer* r, int x, int y, int w, int h, SDL_Color c) {
-  SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
-  SDL_Rect rc{x, y, w, h};
-  SDL_RenderFillRect(r, &rc);
+  portal_retro::fill(r, x, y, w, h, c);
 }
 
-void draw_border(SDL_Renderer* r, int x, int y, int w, int h, SDL_Color c) {
-  SDL_SetRenderDrawColor(r, c.r, c.g, c.b, c.a);
-  SDL_Rect rc{x, y, w, h};
-  SDL_RenderDrawRect(r, &rc);
+// Sync's own colours (kept when PortalOS does not use PortalRetro).
+portal_retro::Look classic_look() {
+  portal_retro::Look l;
+  l.bg = {8, 16, 36, 255};
+  l.header = {14, 30, 68, 255};
+  l.title = {255, 255, 255, 255};
+  l.text = {255, 255, 255, 255};
+  l.sub = {175, 210, 245, 235};
+  l.dim = {165, 195, 225, 220};
+  l.panel = {16, 32, 64, 210};
+  l.panel_border = {120, 190, 255, 70};
+  l.select = {38, 118, 235, 220};
+  l.good = {140, 240, 175, 255};
+  l.info = {140, 225, 255, 255};
+  l.warn = {255, 200, 110, 255};
+  l.bad = {255, 140, 140, 255};
+  l.track = {255, 255, 255, 30};
+  l.fill = {68, 185, 255, 240};
+  l.footer = {10, 20, 44, 240};
+  l.footer_text = {180, 210, 240, 230};
+  return l;
 }
 
 void draw_text(SDL_Renderer* r, TTF_Font* font, const std::string& text, int x, int y,
@@ -665,14 +682,10 @@ int main() {
   if (!ren) ren = SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
   SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
 
-  const char* font_paths[] = {
-      "/mnt/SDCARD/PortalOS/assets/fonts/PortalSans.ttf",
-      "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-      "/usr/share/fonts/TTF/DejaVuSans.ttf",
-  };
+  const portal_retro::Look L = portal_retro::load(sd_root, classic_look());
   std::string fpath;
-  for (const char* p : font_paths) {
-    if (access(p, R_OK) == 0) {
+  for (const auto& p : portal_retro::font_paths(L, sd_root)) {
+    if (access(p.c_str(), R_OK) == 0) {
       fpath = p;
       break;
     }
@@ -983,17 +996,16 @@ int main() {
     }
 
     // ---- Render PortalOS-style UI -----------------------------------------
-    draw_rect(ren, 0, 0, kWinW, kWinH, {8, 16, 36, 255});
-    draw_rect(ren, 0, 0, kWinW, 86, {14, 30, 68, 255});
-    draw_rect(ren, 0, 86, kWinW, 2, {88, 180, 255, 110});
-    draw_text(ren, f_title, "PortalOS Sync", 48, 24, {255, 255, 255, 255});
+    portal_retro::background(ren, L, kWinW, kWinH);
+    portal_retro::header(ren, L, kWinW, 86);
+    if (!L.retro) draw_rect(ren, 0, 86, kWinW, 2, {88, 180, 255, 110});
+    draw_text(ren, f_title, "PortalOS Sync", 48, 24, L.title);
     const std::string ip_hdr = local_wifi_ip();
     draw_text(ren, f_small,
               device_label() + (ip_hdr.empty() ? "" : ("  •  " + ip_hdr)),
-              kWinW - 48, 34, {160, 210, 255, 230}, false, true);
+              kWinW - 48, 34, L.sub, false, true);
 
-    draw_rect(ren, 90, 120, kWinW - 180, 500, {16, 32, 64, 210});
-    draw_border(ren, 90, 120, kWinW - 180, 500, {120, 190, 255, 70});
+    portal_retro::panel(ren, L, 90, 120, kWinW - 180, 500);
 
     if (screen == Screen::Home) {
       const char* items[4] = {
@@ -1005,22 +1017,22 @@ int main() {
       draw_text(ren, f_body,
                 tr("Connect two handhelds via Wi-Fi or USB-C (top HOST <-> bottom DC):",
                    "Verbinde zwei Geräte per WLAN oder USB-C (oberer HOST <-> unterer DC):"),
-                130, 148, {175, 210, 245, 235});
+                130, 148, L.sub);
       for (int i = 0; i < 4; ++i) {
         const int ry = 212 + i * 74;
-        if (i == cursor) draw_rect(ren, 124, ry - 10, kWinW - 248, 56, {38, 118, 235, 220});
-        draw_text(ren, f_body, items[i], 148, ry + 4, {255, 255, 255, 255});
+        if (i == cursor) portal_retro::select(ren, L, 124, ry - 10, kWinW - 248, 56, L.select);
+        draw_text(ren, f_body, items[i], 148, ry + 4, i == cursor || !L.retro ? L.text : L.sub);
       }
       if (!info_banner.empty()) {
-        draw_text(ren, f_small, info_banner, kWinW / 2, 545, {255, 200, 110, 255}, true);
+        draw_text(ren, f_small, info_banner, kWinW / 2, 545, L.warn, true);
       }
     } else if (screen == Screen::Host) {
       draw_text(ren, f_title, tr("Sharing Active — Waiting for Peer", "Freigabe aktiv — Warte auf Gerät"),
-                kWinW / 2, 165, {140, 225, 255, 255}, true);
+                kWinW / 2, 165, L.info, true);
       draw_text(ren, f_body,
                 std::string(tr("Wi-Fi Address:  ", "WLAN-Adresse:  ")) +
                     (ip_hdr.empty() ? tr("Not connected", "Nicht verbunden") : (ip_hdr + ":8765")),
-                kWinW / 2, 255, {255, 255, 255, 255}, true);
+                kWinW / 2, 255, L.text, true);
       draw_text(ren, f_body,
                 std::string(tr("USB-C (DC Port):  ", "USB-C (DC-Port):  ")) +
                     (server.usb_gadget_ok()
@@ -1028,52 +1040,52 @@ int main() {
                               "Aktiv (10.77.0.2) — in den HOST-Port des anderen Geräts stecken")
                          : tr("Unavailable (use Wi-Fi or disable MTP first)",
                               "Nicht aktiv (WLAN nutzen oder erst MTP beenden)")),
-                kWinW / 2, 315, {195, 220, 245, 235}, true);
+                kWinW / 2, 315, L.sub, true);
       draw_text(ren, f_body,
                 std::string(tr("Transferred:  ", "Übertragen:  ")) +
                     std::to_string(server.files_served()) + tr(" files  •  ", " Dateien  •  ") +
                     fmt_bytes(server.bytes_served()),
-                kWinW / 2, 400, {140, 240, 175, 255}, true);
+                kWinW / 2, 400, L.good, true);
       draw_text(ren, f_small,
                 tr("On the other handheld, open PortalOS Sync -> Receive.",
                    "Auf dem anderen Gerät: PortalOS Sync -> Von anderem Gerät synchronisieren."),
-                kWinW / 2, 520, {165, 195, 225, 220}, true);
+                kWinW / 2, 520, L.dim, true);
     } else if (screen == Screen::PickPeer) {
       draw_text(ren, f_body,
                 tr("Select a PortalOS Handheld (X / R = Rescan):",
                    "Wähle ein PortalOS-Gerät (X / R = Neu suchen):"),
-                130, 148, {175, 210, 245, 235});
+                130, 148, L.sub);
       if (peers.empty()) {
         draw_text(ren, f_body,
                   tr("No devices found yet. Start 'Share This Handheld' on the other device.",
                      "Noch kein Gerät gefunden. Starte 'Dieses Gerät freigeben' auf dem anderen Gerät."),
-                  kWinW / 2, 330, {255, 210, 130, 255}, true);
+                  kWinW / 2, 330, L.warn, true);
       } else {
         for (size_t i = 0; i < peers.size() && i < 6; ++i) {
           const int ry = 212 + static_cast<int>(i) * 64;
-          if (static_cast<int>(i) == cursor) draw_rect(ren, 124, ry - 8, kWinW - 248, 52, {38, 118, 235, 220});
-          draw_text(ren, f_body, peers[i].name + "   (" + peers[i].ip + ")", 148, ry + 4,
-                    {255, 255, 255, 255});
+          if (static_cast<int>(i) == cursor) portal_retro::select(ren, L, 124, ry - 8, kWinW - 248, 52, L.select);
+          draw_text(ren, f_body, peers[i].name + "   (" + peers[i].ip + ")", 148, ry + 4, L.text);
         }
       }
     } else if (screen == Screen::PickCats) {
       draw_text(ren, f_body,
                 tr("Choose what to sync (only missing or newer files are copied):",
                    "Wähle was synchronisiert wird (nur fehlende oder neuere Dateien):"),
-                130, 148, {175, 210, 245, 235});
+                130, 148, L.sub);
       const auto& cats = categories();
       for (size_t i = 0; i < cats.size(); ++i) {
         const int ry = 205 + static_cast<int>(i) * 56;
-        if (static_cast<int>(i) == cursor) draw_rect(ren, 124, ry - 6, kWinW - 248, 46, {38, 118, 235, 210});
+        if (static_cast<int>(i) == cursor) portal_retro::select(ren, L, 124, ry - 6, kWinW - 248, 46, L.select);
         const std::string box = cat_sel[i] ? "[X]  " : "[  ]  ";
-        draw_text(ren, f_body, box + tr(cats[i].en, cats[i].de), 148, ry + 4, {255, 255, 255, 255});
+        draw_text(ren, f_body, box + tr(cats[i].en, cats[i].de), 148, ry + 4, L.text);
       }
       const int start_y = 205 + static_cast<int>(cats.size()) * 56 + 16;
       const bool sel_go = (cursor == static_cast<int>(cats.size()));
       draw_rect(ren, 124, start_y - 6, kWinW - 248, 50,
-                sel_go ? SDL_Color{45, 175, 95, 240} : SDL_Color{30, 90, 60, 180});
+                L.retro ? (sel_go ? L.accent[2] : portal_retro::mix(L.panel, L.accent[2], 0.35f))
+                        : (sel_go ? SDL_Color{45, 175, 95, 240} : SDL_Color{30, 90, 60, 180}));
       draw_text(ren, f_body, tr("Start Sync Now", "Synchronisation jetzt starten"),
-                kWinW / 2, start_y + 6, {255, 255, 255, 255}, true);
+                kWinW / 2, start_y + 6, L.retro && sel_go ? L.on_accent : L.text, true);
     } else if (screen == Screen::Syncing || screen == Screen::Done) {
       std::string st_txt, cur_file;
       {
@@ -1082,13 +1094,13 @@ int main() {
         cur_file = prog.current_file;
       }
       draw_text(ren, f_title, st_txt, kWinW / 2, 180,
-                prog.ok ? SDL_Color{150, 235, 185, 255} : SDL_Color{255, 140, 140, 255}, true);
+                prog.ok ? L.good : L.bad, true);
       const uint64_t done_b = prog.done_bytes.load();
       const float frac = prog.total_bytes > 0
                              ? std::clamp(static_cast<float>(done_b) / static_cast<float>(prog.total_bytes), 0.0f, 1.0f)
                              : (prog.finished.load() ? 1.0f : 0.0f);
-      draw_rect(ren, 160, 280, kWinW - 320, 32, {255, 255, 255, 30});
-      draw_rect(ren, 160, 280, static_cast<int>((kWinW - 320) * frac), 32, {68, 185, 255, 240});
+      draw_rect(ren, 160, 280, kWinW - 320, 32, L.track);
+      draw_rect(ren, 160, 280, static_cast<int>((kWinW - 320) * frac), 32, L.fill);
 
       const double elapsed = std::max(0.1, std::chrono::duration<double>(
                                                std::chrono::steady_clock::now() - sync_start_tp)
@@ -1099,20 +1111,22 @@ int main() {
                     prog.done_files, prog.total_files, tr("files", "Dateien"),
                     fmt_bytes(done_b).c_str(), fmt_bytes(prog.total_bytes).c_str(),
                     mbps, prog.skipped_files, tr("up to date", "aktuell"));
-      draw_text(ren, f_body, stats, kWinW / 2, 345, {230, 240, 255, 245}, true);
+      draw_text(ren, f_body, stats, kWinW / 2, 345, L.text, true);
       if (!cur_file.empty()) {
         if (cur_file.size() > 74) cur_file = "..." + cur_file.substr(cur_file.size() - 71);
-        draw_text(ren, f_small, cur_file, kWinW / 2, 405, {165, 200, 235, 220}, true);
+        draw_text(ren, f_small, cur_file, kWinW / 2, 405, L.dim, true);
       }
     }
 
     // Bottom hint bar
-    draw_rect(ren, 0, kWinH - 54, kWinW, 54, {10, 20, 44, 240});
+    draw_rect(ren, 0, kWinH - 54, kWinW, 54, L.footer);
+    if (L.retro) draw_rect(ren, 0, kWinH - 54, kWinW, 1, portal_retro::alpha(L.dim, 120));
     draw_text(ren, f_small,
               tr("D-Pad: Navigate   •   A: Confirm / Toggle   •   B: Back / Cancel",
                  "Steuerkreuz: Navigieren   •   A: Bestätigen / Umschalten   •   B: Zurück / Abbrechen"),
-              kWinW / 2, kWinH - 36, {180, 210, 240, 230}, true);
+              kWinW / 2, kWinH - 36, L.footer_text, true);
 
+    if (portal_retro::screenshot_due(ren)) quit = true;
     SDL_RenderPresent(ren);
     SDL_Delay(16);
   }
