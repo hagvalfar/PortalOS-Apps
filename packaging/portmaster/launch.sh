@@ -35,6 +35,49 @@ if [ ! -f "${PM}/.portalos-managed" ] || [ ! -f "${PM}/PortMaster/pugwash" ]; th
   install_portmaster || fail "Entpacken nach /Apps/PortMaster fehlgeschlagen (voll?)." "Unpacking to /Apps/PortMaster failed (card full?)."
 fi
 
+# PortMaster is python. The Smart Pro S firmware has python 3.10; the Smart
+# Pro (TG5040) firmware has none. There a portable CPython (python-build-
+# standalone, PSF license) goes to /Apps/PortMaster/python once: from
+# PortalOS/cache/ if a copy is there, else downloaded, checked by SHA-256.
+PY_TGZ="cpython-3.11.18+20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz"
+PY_URL="https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.11.18%2B20261215-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz"
+PY_SHA="d7724ebe89a9e37ebd1e973f618c691dc434dd588994b41847215689a2e3bba0"
+PYDIR="${PM}/python"
+if ! command -v python3 >/dev/null 2>&1; then
+  if [ ! -x "${PYDIR}/bin/python3" ]; then
+    CACHE="${SD}/PortalOS/cache"
+    mkdir -p "${CACHE}"
+    if [ ! -f "${CACHE}/${PY_TGZ}" ]; then
+      echo "no python3 on this firmware: downloading ${PY_TGZ}" >&2
+      curl -fsSL --connect-timeout 15 --max-time 900 -o "${CACHE}/${PY_TGZ}.part" "${PY_URL}" &&
+        mv "${CACHE}/${PY_TGZ}.part" "${CACHE}/${PY_TGZ}" ||
+        { rm -f "${CACHE}/${PY_TGZ}.part"
+          fail "Python konnte nicht geladen werden. WLAN einschalten und erneut starten." \
+               "Could not download python. Turn on Wi-Fi and start again."; }
+    fi
+    if [ "$(sha256sum "${CACHE}/${PY_TGZ}" | cut -d' ' -f1)" != "${PY_SHA}" ]; then
+      rm -f "${CACHE}/${PY_TGZ}"
+      fail "Python-Download beschädigt (Prüfsumme). Bitte erneut starten." "Python download damaged (checksum). Please start again."
+    fi
+    echo "unpacking python to ${PYDIR}" >&2
+    rm -rf "${PYDIR}" "${PM}/python.tmp" && mkdir -p "${PM}/python.tmp" &&
+      gzip -dc "${CACHE}/${PY_TGZ}" | tar -xf - -C "${PM}/python.tmp" &&
+      mv "${PM}/python.tmp/python" "${PYDIR}" ||
+      { rm -rf "${PM}/python.tmp"; fail "Python konnte nicht entpackt werden (Karte voll?)." "Could not unpack python (card full?)."; }
+    rm -rf "${PM}/python.tmp"
+    # Not needed by PortMaster: tests, IDLE, Tk, headers.
+    L="${PYDIR}/lib/python3.11"
+    rm -rf "${L}/test" "${L}/idlelib" "${L}/tkinter" "${L}/turtledemo" "${L}/lib2to3" "${L}/ensurepip" \
+      "${PYDIR}/include" "${PYDIR}/share" 2>/dev/null
+    chmod +x "${PYDIR}/bin/"* 2>/dev/null
+    rm -f "${CACHE}/${PY_TGZ}"
+    sync
+  fi
+  export PATH="${PYDIR}/bin:${PATH}"
+  "${PYDIR}/bin/python3" -c 'import sys; print("python", sys.version.split()[0])' >&2 ||
+    fail "Python startet nicht." "Python does not start."
+fi
+
 # Files of the TrimUI layout PortMaster reads; created once, never replaced.
 mkdir -p "${SD}/System/etc" "${SD}/System/resources" "${SD}/Data/ports" "${SD}/Data/home" "${SD}/Roms/PORTS"
 [ -f "${SD}/System/etc/ex_config" ] || cp ./ex_config "${SD}/System/etc/ex_config"
@@ -125,8 +168,11 @@ mkdir -p /roms/ports/PortMaster 2>/dev/null || echo "note: /roms is not writable
 
 # The TrimUI launcher points pysdl2 at /usr/trimui/lib, but on the Smart Pro
 # S SDL2 is in /usr/lib (and there is no ldconfig to find it otherwise).
-# PortMaster rewrites launch.sh when it updates, so patch a copy each time.
-sed 's|^export PYSDL2_DLL_PATH=.*|export PYSDL2_DLL_PATH="/usr/lib"|' "${PM}/launch.sh" >/tmp/portmaster-launch.sh ||
+# Use the folder that has it. PortMaster rewrites launch.sh when it updates,
+# so patch a copy each time.
+SDL_DIR=/usr/trimui/lib
+[ -e /usr/trimui/lib/libSDL2-2.0.so.0 ] || SDL_DIR=/usr/lib
+sed "s|^export PYSDL2_DLL_PATH=.*|export PYSDL2_DLL_PATH=\"${SDL_DIR}\"|" "${PM}/launch.sh" >/tmp/portmaster-launch.sh ||
   fail "launch.sh von PortMaster fehlt." "PortMaster's launch.sh is missing."
 
 echo 1 >/tmp/stay_awake

@@ -62,6 +62,10 @@ HOME="${RA_DIR}" exec ./ra64.trimui "\$@"
 EOF
 chmod +x "${BIN}"/* "${PM}/PortMaster/sdl2imgshow.aarch64" 2>/dev/null
 export PATH="${BIN}:${PATH}"
+# Firmware without python3 (Smart Pro TG5040): the one launch.sh installed.
+if ! command -v python3 >/dev/null 2>&1 && [ -x "${PM}/python/bin/python3" ]; then
+  export PATH="${PM}/python/bin:${PATH}"
+fi
 
 # Ports call RetroArch as $raloc/retroarch with raloc=/usr/bin; run a copy
 # that uses the one on PATH instead (same file name: control.txt takes the
