@@ -233,3 +233,101 @@ if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS.is_a?(Array)
   PortalCompat.apply($RGSS_SCRIPTS)
   PortalCompat.fix_temp_paths($RGSS_SCRIPTS)
 end
+
+# Games that read keys through Win32API (GetAsyncKeyState, as old Pokemon
+# Essentials does) instead of RGSS Input:
+# - they only take keys while their window is in front (GetForegroundWindow
+#   and GetWindowThreadProcessId against GetCurrentThreadId): mkxp-z's
+#   win32_wrap answers 0 there, so no key ever counted;
+# - win32_wrap reads the keyboard only: the handheld's buttons are a gamepad.
+#   Keys now also count when the RGSS button they stand for is pressed, read
+#   with mkxp-z's own Input.press? (the game replaces Input.press?);
+# - they replace Input.update, so mkxp-z's never runs and its key state stays
+#   frozen: Graphics.update now runs it, once the game reads keys that way and
+#   only in frames where the game did not call it.
+if defined?(Win32API_Impl) && defined?(common_keystate)
+  module PortalInput
+    WINDOW = 42 # win32_wrap's FindWindowA("RGSS Player") handle
+    PRESS = Input.method(:press?)
+    UPDATE = Input.method(:update)
+    # RGSS buttons as Windows virtual keys: the first key of each button in
+    # Essentials' Input.buttonToKey. One key per button: a game that reads
+    # several keys for one button (C, Enter, Space) would see the later ones
+    # pressed one frame late and trigger twice.
+    VK = {
+      0x28 => 2, 0x25 => 4, 0x27 => 6, 0x26 => 8, # arrows
+      0x5A => 11, 0x58 => 12, 0x43 => 13,         # A B C: Z X C
+      0x41 => 14, 0x53 => 15, 0x44 => 16,         # X Y Z: A S D
+      0x51 => 17, 0x57 => 18                      # L R: Q W
+    }
+    @polled = false
+    @updated = false
+    class << self
+      attr_accessor :polled, :updated, :keyboard_only
+    end
+
+    def self.pad(vkey)
+      b = VK[vkey]
+      b && !@keyboard_only && PRESS.call(b)
+    end
+  end
+
+  module Input
+    class << self
+      def update
+        PortalInput.updated = true
+        PortalInput::UPDATE.call
+      end
+    end
+  end
+
+  module Graphics
+    class << self
+      alias_method :portal_input_graphics_update, :update
+      def update
+        portal_input_graphics_update
+        PortalInput::UPDATE.call if PortalInput.polled && !PortalInput.updated
+        PortalInput.updated = false
+      end
+    end
+  end
+
+  alias portal_keyboard_keystate common_keystate
+  def common_keystate(vkey)
+    PortalInput.polled = true
+    return 1 if PortalInput.pad(vkey)
+    portal_keyboard_keystate(vkey)
+  end
+
+  module Win32API_Impl
+    module User32
+      class GetForegroundWindow
+        def call(args); PortalInput::WINDOW; end
+      end
+      class GetActiveWindow
+        def call(args); PortalInput::WINDOW; end
+      end
+      class GetWindowThreadProcessId
+        def call(args)
+          args[1].setbyte(0, 1) if args[1].is_a?(String) && args[1].bytesize >= 4
+          1
+        end
+      end
+      # Typed text: the keyboard only, or a gamepad button would type letters.
+      class GetKeyboardState
+        alias_method :portal_call, :call
+        def call(args)
+          PortalInput.keyboard_only = true
+          portal_call(args)
+        ensure
+          PortalInput.keyboard_only = false
+        end
+      end
+    end
+    module Kernel32
+      class GetCurrentThreadId
+        def call(args); 1; end
+      end
+    end
+  end
+end
