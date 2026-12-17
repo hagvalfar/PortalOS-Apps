@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-ID=rpgmaker-store VERSION=1.2.1
+ID=rpgmaker-store VERSION=1.2.2
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "rpgmaker-store: aarch64 only" >&2; exit 0; }
 
@@ -20,7 +20,7 @@ docker run --rm \
       --sysroot="${SYSROOT}" -O2 -mcpu=cortex-a53 -std=c++17 -pthread \
       -I"${SYSROOT}/usr/include/SDL2" -I/opt/aarch64-nextui-linux-gnu/include \
       /src/main.cpp -o /out/rpgmaker-store \
-      -L"${SYSROOT}/usr/lib" -lSDL2 -lSDL2_ttf -lpthread -lstdc++fs
+      -L"${SYSROOT}/usr/lib" -lSDL2 -lSDL2_ttf -lz -lpthread -lstdc++fs
     "${TBIN}/aarch64-nextui-linux-gnu-strip" /out/rpgmaker-store
   '
 
