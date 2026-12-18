@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "pocket-controller",
-  "version": "0.3.0",
+  "version": "0.3.0.1",
   "type": "app",
   "name": {
     "en": "Pocket Controller",
@@ -18,9 +18,9 @@
   "launch": "launch.sh",
   "license": "AGPL-3.0",
   "download": {
-    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pocket-controller-v0.3.0/pocket-controller-0.3.0.zip",
-    "sha256": "5a88554dfe3c9e5a534d89b4b131d108b17890e2be77dd40510818002e3ba79e",
-    "size": 641107
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pocket-controller-v0.3.0.1/pocket-controller-0.3.0.1.zip",
+    "sha256": "c7491dc469b7fac426c5e2d854b6eb5f85698657f3d938486f1932e5ebf0ca14",
+    "size": 641368
   },
-  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pocket-controller-v0.3.0/icon-pocket-controller.png"
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/pocket-controller-v0.3.0.1/icon-pocket-controller.png"
 }

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "grout",
-  "version": "5.4.1.0",
+  "version": "5.4.1.1",
   "type": "app",
   "name": {
     "en": "Grout (RomM)",
@@ -18,9 +18,9 @@
   "launch": "portal-launch.sh",
   "license": "MIT",
   "download": {
-    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/grout-v5.4.1.0/grout-5.4.1.0.zip",
-    "sha256": "c15dc6e4f98d9a5f1df824ee346bef1ddc52552c16145f9ae7fc7852b563f7f2",
-    "size": 24834761
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/grout-v5.4.1.1/grout-5.4.1.1.zip",
+    "sha256": "3e731580ee6579c3e7e1d005931cafd6edb6eb5b8a6289257a94ba4f899ad445",
+    "size": 24835039
   },
-  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/grout-v5.4.1.0/icon-grout.png"
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/grout-v5.4.1.1/icon-grout.png"
 }

@@ -24,5 +24,6 @@
     "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ppsspp-powervr-v2.0.0/ppsspp-powervr-2.0.0.zip",
     "sha256": "b7aa1c5b36b0f7d0cc7c26e9506e9c6c3a34925a228c69863b5d9e8a8c1c32a9",
     "size": 22504726
-  }
+  },
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/ppsspp-powervr-v2.0.0/icon-ppsspp-powervr.png"
 }

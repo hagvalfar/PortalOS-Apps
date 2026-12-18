@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "jukahub",
-  "version": "1.0.0",
+  "version": "1.0.0.1",
   "type": "app",
   "name": {
     "en": "JukaHub (UI & Media Hub)",
@@ -19,9 +19,9 @@
     "launch": "launch.sh"
   },
   "download": {
-    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/jukahub-v1.0.0/jukahub-1.0.0.zip",
-    "sha256": "ebde39cdfc2c010c78ed279bb70748c2847a3dee756f947a8532961dc7883bdf",
-    "size": 42788858
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/jukahub-v1.0.0.1/jukahub-1.0.0.1.zip",
+    "sha256": "3e343f4a7c59490131f49bc30d780c3ad869ff1de7836449e9bd1a8e56e802c0",
+    "size": 42791000
   },
-  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/jukahub-v1.0.0/icon-jukahub.png"
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/jukahub-v1.0.0.1/icon-jukahub.png"
 }

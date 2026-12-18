@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "itchio",
-  "version": "1.1.1",
+  "version": "1.1.1.1",
   "type": "app",
   "name": {
     "en": "itch.io",
@@ -18,9 +18,9 @@
   "launch": "portal-launch.sh",
   "license": "MIT",
   "download": {
-    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/itchio-v1.1.1/itchio-1.1.1.zip",
-    "sha256": "f3e605d228040a5cb3b2d0dc00e10ac0aea75716b372ccde44c833d26f040829",
-    "size": 14919229
+    "url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/itchio-v1.1.1.1/itchio-1.1.1.1.zip",
+    "sha256": "868909efc272514fe380708b10d8e719044729f6023d8d37193df82bc25e70fc",
+    "size": 14919506
   },
-  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/itchio-v1.1.1/icon-itchio.png"
+  "icon_url": "https://github.com/hagvalfar/PortalOS-Apps/releases/download/itchio-v1.1.1.1/icon-itchio.png"
 }
