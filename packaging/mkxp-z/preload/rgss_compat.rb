@@ -254,17 +254,59 @@ if defined?(Win32API_Impl) && defined?(common_keystate)
       0x28 => 2, 0x25 => 4, 0x27 => 6, 0x26 => 8, # arrows
       0x5A => 11, 0x58 => 12, 0x43 => 13,         # A B C: Z X C
       0x41 => 14, 0x53 => 15, 0x44 => 16,         # X Y Z: A S D
-      0x51 => 17, 0x57 => 18                      # L R: Q W
+      0x51 => 17, 0x57 => 18,                     # L R: Q W
+      0x74 => 25                                  # F5
     }
+    # The game's own key for each button wins over VK: Uranium maps L/R to
+    # Page Up/Down and lets the player change keys (PSystem_SetControls).
+    BUTTONS = [2, 4, 6, 8, 11, 12, 13, 14, 15, 16, 17, 18, 25]
+    # Buttons mkxp-z leaves unbound on a gamepad: START opens the menu
+    # (B, as RPG Maker's map scene does), SELECT is F5 (Essentials:
+    # registered items, Uranium: key items and skipping cut scenes).
+    # MENU stays with PortalOS, which ends the game with it.
+    EXTRA = { 12 => :START, 25 => :BACK }
+    CONTROLLER = defined?(::Input::Controller) && ::Input::Controller.respond_to?(:pressex?) ? ::Input::Controller : nil
     @polled = false
     @updated = false
+    @map = nil
+    @map_age = 0
     class << self
       attr_accessor :polled, :updated, :keyboard_only
     end
 
+    # vkey -> button, from the game's Input.buttonToKey (first key of each
+    # button), rebuilt every 30 frames so changed controls take effect.
+    def self.map
+      if @map.nil? || @map_age >= 30
+        @map_age = 0
+        m = {}
+        if ::Input.respond_to?(:buttonToKey)
+          BUTTONS.each do |b|
+            k = (::Input.buttonToKey(b) rescue nil)
+            k = k.first if k.is_a?(Array)
+            m[k] ||= b if k.is_a?(Integer) && k > 0
+          end
+        end
+        VK.each { |k, b| m[k] ||= b unless m.value?(b) }
+        @map = m
+      end
+      @map
+    end
+
+    def self.tick
+      @map_age += 1
+    end
+
+    def self.button_pressed?(b)
+      return true if PRESS.call(b)
+      x = EXTRA[b]
+      x && CONTROLLER && (CONTROLLER.pressex?(x) rescue false)
+    end
+
     def self.pad(vkey)
-      b = VK[vkey]
-      b && !@keyboard_only && PRESS.call(b)
+      return false if @keyboard_only
+      b = map[vkey]
+      b && button_pressed?(b)
     end
   end
 
@@ -284,6 +326,7 @@ if defined?(Win32API_Impl) && defined?(common_keystate)
         portal_input_graphics_update
         PortalInput::UPDATE.call if PortalInput.polled && !PortalInput.updated
         PortalInput.updated = false
+        PortalInput.tick
       end
     end
   end
