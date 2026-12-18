@@ -5,7 +5,6 @@
     "smoothScalingDown": 0,
     "bitmapSmoothScaling": 0,
     "vsync": false,
-    "frameSkip": true,
     "pathCache": true,
     "allowSymlinks": true,
     "fontHeightReporting": 1,

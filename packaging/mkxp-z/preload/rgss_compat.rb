@@ -570,6 +570,27 @@ module PortalCompat
 end
 
 module PortalCompat
+  # Pokemon Essentials' map view 1 ("custom", Uranium's default) draws the
+  # map in Ruby: every frame it blits the visible tiles into a screen-sized
+  # bitmap and moves one sprite per high-priority tile. On the handheld's
+  # CPU that kept Uranium at 25-30 of its 40 FPS outdoors. Map view 0 uses
+  # mkxp-z's Tilemap, drawn on the GPU in C++, with the same result for
+  # plain 32x32 maps. View 2 (perspective) is left alone.
+  MAP_VIEW = /^(\s*MAPVIEWMODE\s*=\s*)1\b/n
+
+  def self.fix_map_view(scripts)
+    scripts.each_with_index do |s, i|
+      next unless s.is_a?(Array) && s[3].is_a?(String)
+      t = s[3].b
+      next unless t =~ MAP_VIEW
+      s[3] = t.sub(MAP_VIEW) { "#{$1}0 # PortalOS: mkxp-z Tilemap" }.force_encoding(s[3].encoding)
+      STDOUT.puts("[rgss_compat] #{format('%03d:%s', i, s[1].to_s)}: map view 0 (mkxp-z Tilemap)")
+    end
+    STDOUT.flush
+  end
+end
+
+module PortalCompat
   # Ruby 1.8's Kernel#proc made a lambda: `return` in proc { } left the
   # block. Since 1.9 it leaves the method around it; Essentials' handlers
   # (Events.onAction += proc { |sender, e| return if ... }) are made at the
@@ -684,6 +705,7 @@ end
 if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS.is_a?(Array)
   PortalCompat.fix_essentials_screen($RGSS_SCRIPTS)
   PortalCompat.fix_keyboard_entry($RGSS_SCRIPTS)
+  PortalCompat.fix_map_view($RGSS_SCRIPTS)
   PortalCompat.fix_byte_index($RGSS_SCRIPTS)
   PortalCompat.apply($RGSS_SCRIPTS)
   PortalCompat.fix_temp_paths($RGSS_SCRIPTS)
