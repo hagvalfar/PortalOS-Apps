@@ -773,7 +773,47 @@ class << File
   end
 end
 
+module PortalCompat
+  # Pokemon Essentials' map view 1 ("custom", Uranium's default) draws the
+  # map in Ruby with CustomTilemap: slow on the handheld's CPU (Uranium ran
+  # at 25-28 FPS outdoors) and it left black lines below houses. Map view 0
+  # uses mkxp-z's Tilemap, drawn on the GPU, through Essentials'
+  # SynchronizedTilemap.
+  #
+  # SynchronizedTilemapAutotilesInternal#sync only hands autotiles with more
+  # than one frame to the Tilemap ("if frames>1 && ..."), so plain 96x128
+  # autotiles such as paths never reached it and were drawn black. Map view
+  # 0 is only picked once that is fixed. View 2 (perspective) stays.
+  MAP_VIEW = /^(\s*MAPVIEWMODE\s*=\s*)1\b/n
+  AUTOTILE_SYNC = /if\s+frames\s*>\s*1\s*&&\s*@atframe\[i\]\s*!=\s*frame\b/n
+
+  def self.fix_map_view(scripts)
+    synced = false
+    scripts.each_with_index do |s, i|
+      next unless s.is_a?(Array) && s[3].is_a?(String)
+      t = s[3].b
+      next unless t.include?("class SynchronizedTilemapAutotilesInternal")
+      if t =~ AUTOTILE_SYNC
+        s[3] = t.sub(AUTOTILE_SYNC, "if @atframe[i]!=frame && @atframes[i][frame] # PortalOS: static autotiles too").force_encoding(s[3].encoding)
+        STDOUT.puts("[rgss_compat] #{format('%03d:%s', i, s[1].to_s)}: SynchronizedTilemap passes static autotiles")
+        synced = true
+      end
+    end
+    if synced
+      scripts.each_with_index do |s, i|
+        next unless s.is_a?(Array) && s[3].is_a?(String)
+        t = s[3].b
+        next unless t =~ MAP_VIEW
+        s[3] = t.sub(MAP_VIEW) { "#{$1}0 # PortalOS: mkxp-z Tilemap" }.force_encoding(s[3].encoding)
+        STDOUT.puts("[rgss_compat] #{format('%03d:%s', i, s[1].to_s)}: map view 0 (mkxp-z Tilemap)")
+      end
+    end
+    STDOUT.flush
+  end
+end
+
 if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS.is_a?(Array)
+  PortalCompat.fix_map_view($RGSS_SCRIPTS)
   PortalCompat.fix_essentials_screen($RGSS_SCRIPTS)
   PortalCompat.fix_keyboard_entry($RGSS_SCRIPTS)
   PortalCompat.fix_byte_index($RGSS_SCRIPTS)

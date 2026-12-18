@@ -88,6 +88,29 @@ boost_off() {
   rm -f "${BOOST_SAVE}"
 }
 
+# Memory while a game runs, every 15 s: mkxp-z's resident memory, free RAM,
+# swap in use (zram) and whether the PortalOS menu still runs. The log gets
+# the highest and the last sample.
+MEM_LOG="/tmp/mkxp-z-mem.log"
+mem_watch() {
+  name="$(basename "${BIN}")"
+  while sleep 15; do
+    pid="$(pidof "${name}" 2>/dev/null | cut -d' ' -f1)"
+    [ -n "${pid}" ] || continue
+    rss="$(awk '/^VmRSS/{print int($2/1024)}' "/proc/${pid}/status" 2>/dev/null)"
+    set -- $(awk '/^MemAvailable/{a=$2} /^SwapTotal/{t=$2} /^SwapFree/{f=$2} END{print int(a/1024), int((t-f)/1024)}' /proc/meminfo)
+    menu=no
+    pidof portal-xmb >/dev/null 2>&1 && menu=yes
+    echo "${rss:-0} available=${1}MB swap_used=${2}MB menu_running=${menu}"
+  done
+}
+mem_report() {
+  [ -s "${MEM_LOG}" ] || return 0
+  echo "mkxp-z memory peak: rss=$(sort -n "${MEM_LOG}" | tail -n 1 | sed 's/^\([0-9]*\)/\1MB/')" >&2
+  echo "mkxp-z memory last: rss=$(tail -n 1 "${MEM_LOG}" | sed 's/^\([0-9]*\)/\1MB/')" >&2
+  rm -f "${MEM_LOG}"
+}
+
 # Games packed by RPG Maker XP's "compress game data" option are one .exe:
 # a self-extracting CAB (LZX) with Game.ini, Game.rgssad, Audio, ... inside
 # (Ao Oni). Unpacked once into the game folder with 7-Zip (bin/7zzs).
@@ -181,8 +204,11 @@ run_game() {
   [ -n "${exe}" ] && echo "mkxp-z: execName ${exe}" >&2
   OUT_LOG="/tmp/mkxp-z-out.log"
   boost_on
+  rm -f "${MEM_LOG}"
+  mem_watch >"${MEM_LOG}" 2>/dev/null &
+  MEM_PID=$!
   # Ended from outside (quit hotkey, power off): keep mkxp-z's output in the log.
-  trap 'boost_off; rm -f /tmp/stay_awake; cat "${OUT_LOG}" >&2 2>/dev/null; echo "mkxp-z: stopped from outside" >&2; exit 143' TERM INT HUP
+  trap 'kill "${MEM_PID}" 2>/dev/null; boost_off; rm -f /tmp/stay_awake; cat "${OUT_LOG}" >&2 2>/dev/null; mem_report; echo "mkxp-z: stopped from outside" >&2; exit 143' TERM INT HUP
   if [ -f "${game_dir}/mkxp.json" ]; then
     cd "${game_dir}" || { boost_off; exit 1; }
     "${BIN}" >"${OUT_LOG}" 2>&1
@@ -211,9 +237,11 @@ run_game() {
     cd / && rm -rf "${RUN_DIR}"
   fi
 
+  kill "${MEM_PID}" 2>/dev/null
   boost_off
   rm -f /tmp/stay_awake
   cat "${OUT_LOG}" >&2
+  mem_report
   echo "mkxp-z exited with ${rc} (${game_dir})" >&2
   # mkxp-z exits with 0 after an error too: explain the usual ones.
   if grep -q -i "No such file\|ENOENT\|Unable to find\|Failed to mount\|^\[game message\]\|Error)" "${OUT_LOG}" 2>/dev/null; then
