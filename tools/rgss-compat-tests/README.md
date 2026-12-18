@@ -27,6 +27,7 @@ Run one test: `docker run --rm -v $D:/u ruby:3.1-slim ruby /u/tools/<test>.rb`
 | `screen_test.rb` | Settings script resizes the screen to DEFAULTSCREENWIDTH x HEIGHT |
 | `bytes_test.rb` | Ruby 1.8 byte index (`read(1)[0]`, `rstr[0]==0xFB`): all scripts compile, prints each changed line, AudioUtilities play time of a real OGG (copy one from the game's `Audio/BGM` to `$D/audio/t.ogg`) and of generated MP3/WAV |
 | `entry_test.rb` | Essentials text entry uses the on-screen keyboard (USEKEYBOARDTEXTENTRY false) |
+| `case_test.rb` | Files found whatever the case of their names (load_data, FileTest, File.open), as on Windows |
 | `controls_test.rb` | Uranium's own key config (PSystem_SetControls): every button incl. L/R (Page Up/Down), START = menu, SELECT = F5, a remapped key |
 | `procreturn_test.rb` | Ruby 1.8 `return` in proc { } -> `next` (Ripper): all scripts compile, Uranium's surf handler (PField_HiddenMoves) returns instead of LocalJumpError |
 | `scan.rb` | lists lines that may still use Ruby 1.8 byte semantics (`scan.rb /u/Scripts.rxdata`) |

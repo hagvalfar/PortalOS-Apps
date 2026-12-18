@@ -681,6 +681,98 @@ module PortalCompat
   end
 end
 
+module PortalCompat
+  # Windows finds files whatever the case of their names; Linux does not.
+  # mkxp-z's path cache covers Bitmap.new and Audio, but not load_data,
+  # FileTest or File.open, which Essentials uses to check that a graphic
+  # exists (pbResolveBitmap). Uranium's speech bubble asks for
+  # "Graphics/windowskins/frlgtextskin" (the folder is "Windowskins"):
+  # the lookup failed, SpriteWindow#setSkin had already disposed the old
+  # skin, and the dialog showed its text and pointer without the bubble.
+  # When a path is not found as written, the same path is looked up again
+  # ignoring case, one folder at a time.
+  @ci_dirs = {}
+
+  def self.ci_entries(dir, fresh = false)
+    @ci_dirs.delete(dir) if fresh
+    @ci_dirs[dir] ||= begin
+      h = {}
+      Dir.children(dir).each { |e| h[e.downcase] ||= e }
+      h
+    rescue SystemCallError, ArgumentError
+      nil
+    end
+  end
+
+  # The existing path that matches +path+ ignoring case, or nil.
+  def self.ci_path(path)
+    return nil unless path.is_a?(String) && !path.empty?
+    p = path.tr("\\", "/")
+    abs = p.start_with?("/")
+    dir = abs ? "/" : "."
+    out = []
+    p.split("/").each do |part|
+      next if part.empty?
+      if part == "." || part == ".."
+        out << part
+      else
+        key = part.downcase
+        ents = ci_entries(dir) or return nil
+        real = ents[key] || (ci_entries(dir, true) || {})[key]
+        return nil unless real
+        out << real
+      end
+      dir = dir == "/" ? "/#{out.last}" : "#{dir}/#{out.last}"
+    end
+    return nil if out.empty?
+    (abs ? "/" : "") + out.join("/")
+  rescue StandardError
+    nil
+  end
+
+  def self.read_mode?(args)
+    m = args[0]
+    m.nil? || (m.is_a?(String) && m.start_with?("r") && !m.include?("+"))
+  end
+end
+
+if Kernel.private_method_defined?(:load_data) || Kernel.method_defined?(:load_data)
+  module Kernel
+    alias portal_ci_load_data load_data
+    def load_data(file, *rest)
+      portal_ci_load_data(file, *rest)
+    rescue Errno::ENOENT
+      alt = PortalCompat.ci_path(file)
+      raise if !alt || alt == file
+      portal_ci_load_data(alt, *rest)
+    end
+    private :load_data
+    module_function :load_data
+  end
+end
+
+[File, FileTest].each do |mod|
+  mod.singleton_class.class_eval do
+    [:exist?, :file?, :directory?].each do |m|
+      next unless method_defined?(m)
+      orig = :"portal_ci_#{m.to_s.chomp('?')}?"
+      alias_method orig, m
+      define_method(m) { |f| send(orig, f) || (f.is_a?(String) && !PortalCompat.ci_path(f).nil? && send(orig, PortalCompat.ci_path(f))) }
+    end
+  end
+end
+
+class << File
+  alias portal_ci_open open
+  def open(name, *args, **kw, &blk)
+    if name.is_a?(String) && PortalCompat.read_mode?(args) && !File.portal_ci_exist?(name)
+      alt = PortalCompat.ci_path(name)
+      name = alt if alt
+    end
+    portal_ci_open(name, *args, **kw, &blk)
+  end
+end
+
 if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS.is_a?(Array)
   PortalCompat.fix_essentials_screen($RGSS_SCRIPTS)
   PortalCompat.fix_keyboard_entry($RGSS_SCRIPTS)
