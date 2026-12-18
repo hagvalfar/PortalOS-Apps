@@ -506,8 +506,29 @@ module PortalCompat
   end
 end
 
+module PortalCompat
+  # Pokemon Essentials games may name things through the PC keyboard
+  # (USEKEYBOARDTEXTENTRY = true: type, ENTER to confirm, ESC to cancel).
+  # A handheld has no keyboard: its buttons stand for C, X and Z, so they
+  # typed those letters and the entry could never be left. Essentials' own
+  # on-screen keyboard (PokemonEntryScene2) works with the buttons alone.
+  KEYBOARD_ENTRY = /^(\s*USEKEYBOARDTEXTENTRY\s*=\s*)true\b/n
+
+  def self.fix_keyboard_entry(scripts)
+    scripts.each_with_index do |s, i|
+      next unless s.is_a?(Array) && s[3].is_a?(String)
+      t = s[3].b
+      next unless t =~ KEYBOARD_ENTRY
+      s[3] = t.sub(KEYBOARD_ENTRY) { "#{$1}false # PortalOS: on-screen keyboard" }.force_encoding(s[3].encoding)
+      STDOUT.puts("[rgss_compat] #{format('%03d:%s', i, s[1].to_s)}: text entry with the on-screen keyboard")
+    end
+    STDOUT.flush
+  end
+end
+
 if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS.is_a?(Array)
   PortalCompat.fix_essentials_screen($RGSS_SCRIPTS)
+  PortalCompat.fix_keyboard_entry($RGSS_SCRIPTS)
   PortalCompat.fix_byte_index($RGSS_SCRIPTS)
   PortalCompat.apply($RGSS_SCRIPTS)
   PortalCompat.fix_temp_paths($RGSS_SCRIPTS)

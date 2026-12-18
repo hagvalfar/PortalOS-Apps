@@ -26,6 +26,7 @@ Run one test: `docker run --rm -v $D:/u ruby:3.1-slim ruby /u/tools/<test>.rb`
 | `data_test.rb` | StringInput#getc bytes on dexdata.dat; messages.dat loads |
 | `screen_test.rb` | Settings script resizes the screen to DEFAULTSCREENWIDTH x HEIGHT |
 | `bytes_test.rb` | Ruby 1.8 byte index (`read(1)[0]`, `rstr[0]==0xFB`): all scripts compile, prints each changed line, AudioUtilities play time of a real OGG (copy one from the game's `Audio/BGM` to `$D/audio/t.ogg`) and of generated MP3/WAV |
+| `entry_test.rb` | Essentials text entry uses the on-screen keyboard (USEKEYBOARDTEXTENTRY false) |
 | `scan.rb` | lists lines that may still use Ruby 1.8 byte semantics (`scan.rb /u/Scripts.rxdata`) |
 | `check2.rb`, `show.rb`, `runtime.rb` | older helpers: preload diff per script, show script lines, word-wrap regex at runtime |
 
