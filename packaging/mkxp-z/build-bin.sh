@@ -18,6 +18,17 @@ if [[ ! -d "${SRC}/.git" ]]; then
   git clone --depth 1 -b dev https://github.com/mkxp-z/mkxp-z.git "${SRC}"
 fi
 
+# PortalOS patches (idempotent: skipped when already applied)
+for p in "$(cd "$(dirname "$0")" && pwd)"/patches/*.patch; do
+  [[ -f "${p}" ]] || continue
+  if git -C "${SRC}" apply --reverse --check "${p}" 2>/dev/null; then
+    echo "[mkxp-z] patch already applied: $(basename "${p}")"
+  else
+    echo "[mkxp-z] applying patch: $(basename "${p}")"
+    git -C "${SRC}" apply "${p}"
+  fi
+done
+
 if [[ ! -f "${CACHE}/openal-soft-1.23.1.tar.gz" ]]; then
   echo "[mkxp-z] Downloading OpenAL-Soft 1.23.1 (GCC 8.3 compatible)..."
   curl -fsSL -o "${CACHE}/openal-soft-1.23.1.tar.gz" \
