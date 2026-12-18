@@ -1,0 +1,32 @@
+diff --git a/src/display/gl/gl-fun.cpp b/src/display/gl/gl-fun.cpp
+index fb13dc4..db3fd8d 100644
+--- a/src/display/gl/gl-fun.cpp
++++ b/src/display/gl/gl-fun.cpp
+@@ -26,6 +26,9 @@
+ 
+ #include <SDL_video.h>
+ #include <string>
++#include <cstdlib>
++#include <cstring>
++#include "debugwriter.h"
+ 
+ GLFunctions gl;
+ 
+@@ -151,8 +154,15 @@ void initGLFunctions()
+         throw EXC("No FBO support available");
+     }
+     
+-    /* VAO entrypoints */
+-    if (HAVE_EXT(ARB_vertex_array_object) || glMajor >= 3)
++    /* VAO entrypoints
++     * PortalOS: MKXPZ_NO_VAO=1 keeps mkxp-z's own attribute binding instead
++     * of native VAOs (stray triangles on PowerVR Rogue, TrimUI Smart Pro). */
++    const char *noVAO = getenv("MKXPZ_NO_VAO");
++    if (noVAO && *noVAO && strcmp(noVAO, "0"))
++    {
++        Debug() << "Native VAOs disabled (MKXPZ_NO_VAO)";
++    }
++    else if (HAVE_EXT(ARB_vertex_array_object) || glMajor >= 3)
+     {
+ #undef EXT_SUFFIX
+ #define EXT_SUFFIX ""

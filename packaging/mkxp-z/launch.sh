@@ -159,6 +159,9 @@ run_game() {
 
   export LD_LIBRARY_PATH="${APP_DIR}/lib:/usr/trimui/lib:/usr/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
   export SDL_OPENGL_ES_DRIVER=1
+  # Native VAOs are suspected of the stray triangles on the Smart Pro's PowerVR; mkxp-z
+  # binds vertex attributes itself instead (patches/0001-no-vao-switch.patch).
+  export MKXPZ_NO_VAO="${MKXPZ_NO_VAO:-1}"
   pick_video_driver
   export HOME="${SD}/Data/home"
   # Windows names some game scripts read (Pokemon Essentials: Dir.chdir(ENV["TEMP"])).
