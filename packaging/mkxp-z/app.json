@@ -4,12 +4,12 @@
   "version": "2.4.2.22",
   "type": "app",
   "name": {
-    "en": "mkxp-z (RPG Maker XP/VX)",
-    "de": "mkxp-z (RPG Maker XP/VX)"
+    "en": "mkxp-z (RPG Maker XP/VX) · experimental",
+    "de": "mkxp-z (RPG Maker XP/VX) · experimentell"
   },
   "description": {
-    "en": "Native high-performance RPG Maker XP, VX and VX Ace player (RGSS 1/2/3) with OpenGL ES 2.0 and gamepad support. Put games in /Roms/RPGMaker/<Game>/ and optional RTP in /Bios/RPGMaker/RTP.",
-    "de": "Nativer High-Performance-Player für RPG Maker XP, VX und VX Ace (RGSS 1/2/3) mit OpenGL ES 2.0 und Gamepad-Steuerung. Spiele nach /Roms/RPGMaker/<Spiel>/ kopieren, optionales RTP nach /Bios/RPGMaker/RTP."
+    "en": "EXPERIMENTAL: not every game runs, and some run slowly or with glitches. Native RPG Maker XP, VX and VX Ace player (RGSS 1/2/3) with OpenGL ES and gamepad support; adapts older Pokémon Essentials games written for Windows. Put games in /Roms/RPGMaker/<Game>/ and the RTP in /Bios/RPGMaker/RTP (the RPG Maker Game Catalog installs it).",
+    "de": "EXPERIMENTELL: Nicht jedes Spiel läuft, manche laufen langsam oder mit Fehlern. Nativer Player für RPG Maker XP, VX und VX Ace (RGSS 1/2/3) mit OpenGL ES und Gamepad-Steuerung; passt ältere, für Windows geschriebene Pokémon-Essentials-Spiele an. Spiele nach /Roms/RPGMaker/<Spiel>/, das RTP nach /Bios/RPGMaker/RTP (installiert der RPG Maker Spielekatalog)."
   },
   "author": "mkxp-z / PortalOS",
   "category": "Emulation",
