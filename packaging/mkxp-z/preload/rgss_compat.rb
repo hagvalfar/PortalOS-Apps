@@ -569,6 +569,118 @@ module PortalCompat
   end
 end
 
+module PortalCompat
+  # Ruby 1.8's Kernel#proc made a lambda: `return` in proc { } left the
+  # block. Since 1.9 it leaves the method around it; Essentials' handlers
+  # (Events.onAction += proc { |sender, e| return if ... }) are made at the
+  # top level, so the return raised LocalJumpError (Uranium: talking to the
+  # first NPC, PField_HiddenMoves). A `return` whose scope is a proc { } or
+  # Proc.new { } block itself becomes `next`, which leaves the block with
+  # the same value. A return in a block nested inside the proc is only
+  # logged: there `next` would leave the inner block alone.
+  # The scripts are parsed with Ripper (built into mkxp-z's Ruby).
+  begin
+    require "ripper"
+  rescue LoadError
+    begin; require "ripper.so"; rescue LoadError; end
+  end
+
+  if defined?(::Ripper) && ::Ripper.const_defined?(:PARSER_EVENT_TABLE)
+    class ProcReturnParser < ::Ripper
+      PARSER_EVENT_TABLE.each_key { |ev| define_method("on_#{ev}") { |*a| [ev, *a] } }
+      SCANNER_EVENT_TABLE.each_key { |ev| define_method("on_#{ev}") { |t| [:"@#{ev}", t, [lineno, column]] } }
+
+      def initialize(*a)
+        super
+        @returns = []
+      end
+
+      # The return keyword's position goes to the return node.
+      def on_kw(t)
+        @returns << [lineno, column] if t == "return"
+        [:@kw, t, [lineno, column]]
+      end
+
+      def on_symbol(t)
+        @returns.delete(t[2]) if t.is_a?(Array) && t[0] == :@kw && t[1] == "return"
+        [:symbol, t]
+      end
+
+      def on_return(a); [:return, a, @returns.pop]; end
+      def on_return0; [:return0, @returns.pop]; end
+    end
+  end
+
+  PROC_NAMES = %w[proc Proc.new].freeze
+
+  def self.block_name(call)
+    call = call[1] if call[0] == :method_add_arg
+    case call[0]
+    when :fcall, :vcall then call[1][1]
+    when :call
+      r = call[1]; m = call[3]
+      "Proc.new" if r.is_a?(Array) && r[0] == :var_ref && r[1][1] == "Proc" && m.is_a?(Array) && m[1] == "new"
+    end
+  end
+
+  # [line, column] of each return to rewrite, and the number left alone.
+  def self.proc_returns(tree)
+    found = []
+    nested = 0
+    walk = lambda do |n, st|
+      return unless n.is_a?(Array)
+      case n[0]
+      when :method_add_block
+        walk.(n[1], st)
+        walk.(n[2], st + [PROC_NAMES.include?(block_name(n[1])) ? :proc : :block])
+        return
+      when :def, :defs then walk.(n.last, st + [:def]); return
+      when :lambda then walk.(n[2], st + [:lambda]); return
+      when :return, :return0
+        k = st.rindex { |x| x != :block }
+        if k && st[k] == :proc
+          pos = n.last
+          if k == st.size - 1 && pos.is_a?(Array) then found << pos else nested += 1 end
+        end
+      end
+      n.each { |c| walk.(c, st) }
+    end
+    walk.(tree, [])
+    [found, nested]
+  end
+
+  def self.fix_proc_return(scripts)
+    return unless defined?(ProcReturnParser)
+    t0 = Time.now
+    total = 0
+    scripts.each_with_index do |s, i|
+      next unless s.is_a?(Array) && s[3].is_a?(String)
+      t = s[3].b
+      next unless t =~ /\breturn\b/ && t =~ /\bproc\b|Proc\.new/
+      tree = (ProcReturnParser.new(t, "#{i}").parse rescue nil)
+      next unless tree
+      found, nested = proc_returns(tree)
+      next if found.empty? && nested.zero?
+      lines = t.lines
+      done = []
+      found.sort.reverse_each do |ln, col|
+        l = lines[ln - 1]
+        next unless l && l.byteslice(col, 6) == "return"
+        lines[ln - 1] = l.byteslice(0, col) + "next" + l.byteslice(col + 6..-1)
+        done << ln
+      end
+      s[3] = lines.join.force_encoding(s[3].encoding) unless done.empty?
+      total += done.size
+      msg = "#{done.size} return in proc -> next"
+      msg += " (lines #{done.sort.uniq.join(', ')})" unless done.empty?
+      msg += "; #{nested} in nested blocks left as they are" if nested > 0
+      STDOUT.puts("[rgss_compat] #{format('%03d:%s', i, s[1].to_s)}: #{msg}")
+    end
+    STDOUT.puts("[rgss_compat] proc returns: #{total} in #{(Time.now - t0).round(2)} s") if total > 0
+    STDOUT.flush
+  end
+end
+
 if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS.is_a?(Array)
   PortalCompat.fix_essentials_screen($RGSS_SCRIPTS)
   PortalCompat.fix_keyboard_entry($RGSS_SCRIPTS)
@@ -577,4 +689,5 @@ if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS.is_a?(Array)
   PortalCompat.fix_temp_paths($RGSS_SCRIPTS)
   PortalCompat.fix_fmodex($RGSS_SCRIPTS)
   PortalCompat.fix_stringinput($RGSS_SCRIPTS)
+  PortalCompat.fix_proc_return($RGSS_SCRIPTS)
 end
