@@ -469,8 +469,46 @@ module PortalCompat
   end
 end
 
+module PortalCompat
+  # Ruby 1.8: String#[] with one index returned the byte as Integer; now it
+  # is a one-character String. Code that reads bytes that way (Essentials'
+  # AudioUtilities: file.read(1)[0], rstr[0]==0xFB, rstr[1]>>4; BOM checks
+  # line[0]==0xEF) failed with NoMethodError or never matched.
+  # - x.read(N)[I]: read returns a String (or nil), so getbyte(I).
+  # - name[N] before ==/!= 0xHH, >> n, << n or & n: PortalCompat.byte, which
+  #   returns the byte only for a String and leaves arrays and the rest as
+  #   they were.
+  READ_INDEX = /\.read\(\s*(\d+)\s*\)\[\s*(\d+)\s*\]/n
+  NAME_INDEX = /(?<![\w.@$:])([@$]?[a-z_]\w*)\[\s*(\d+)\s*\](?=\s*(?:[!=]=\s*0x\h+\b|>>\s*\d|<<\s*\d|&\s*(?:0x\h+|\d)))/n
+
+  def self.byte(x, i)
+    x.is_a?(String) ? x.getbyte(i) : x[i]
+  end
+
+  def self.fix_byte_index(scripts)
+    scripts.each_with_index do |s, i|
+      next unless s.is_a?(Array) && s[3].is_a?(String)
+      t = s[3].b
+      next unless t =~ READ_INDEX || t =~ NAME_INDEX
+      lines = []
+      out = t.lines.each_with_index.map do |l, n|
+        next l if l =~ /\A\s*#/
+        m = l.gsub(READ_INDEX) { ".read(#{$1}).getbyte(#{$2})" }
+        m = m.gsub(NAME_INDEX) { "PortalCompat.byte(#{$1}, #{$2})" }
+        lines << n + 1 if m != l
+        m
+      end
+      next if lines.empty?
+      s[3] = out.join.force_encoding(s[3].encoding)
+      STDOUT.puts("[rgss_compat] #{format('%03d:%s', i, s[1].to_s)}: Ruby 1.8 byte index (lines #{lines.join(', ')})")
+    end
+    STDOUT.flush
+  end
+end
+
 if defined?($RGSS_SCRIPTS) && $RGSS_SCRIPTS.is_a?(Array)
   PortalCompat.fix_essentials_screen($RGSS_SCRIPTS)
+  PortalCompat.fix_byte_index($RGSS_SCRIPTS)
   PortalCompat.apply($RGSS_SCRIPTS)
   PortalCompat.fix_temp_paths($RGSS_SCRIPTS)
   PortalCompat.fix_fmodex($RGSS_SCRIPTS)
