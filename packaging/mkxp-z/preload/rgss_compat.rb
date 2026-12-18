@@ -690,18 +690,35 @@ module PortalCompat
   # the lookup failed, SpriteWindow#setSkin had already disposed the old
   # skin, and the dialog showed its text and pointer without the bubble.
   # When a path is not found as written, the same path is looked up again
-  # ignoring case, one folder at a time.
+  # ignoring case, one folder at a time. Folder listings are cached; a miss
+  # reads a folder again only when its modification time changed (games ask
+  # for missing files all the time: rereading Graphics/Characters on every
+  # miss brought Uranium down to 6 FPS on the SD card).
   @ci_dirs = {}
 
+  def self.ci_mtime(dir)
+    File.stat(dir).mtime
+  rescue SystemCallError, ArgumentError
+    nil
+  end
+
   def self.ci_entries(dir, fresh = false)
-    @ci_dirs.delete(dir) if fresh
-    @ci_dirs[dir] ||= begin
-      h = {}
-      Dir.children(dir).each { |e| h[e.downcase] ||= e }
-      h
+    c = @ci_dirs[dir]
+    if c
+      return c[1] unless fresh
+      m = ci_mtime(dir)
+      return c[1] if m && m == c[0]
+    end
+    m ||= ci_mtime(dir)
+    h = begin
+      t = {}
+      Dir.children(dir).each { |e| t[e.downcase] ||= e }
+      t
     rescue SystemCallError, ArgumentError
       nil
     end
+    @ci_dirs[dir] = [m, h]
+    h
   end
 
   # The existing path that matches +path+ ignoring case, or nil.
@@ -757,7 +774,11 @@ end
       next unless method_defined?(m)
       orig = :"portal_ci_#{m.to_s.chomp('?')}?"
       alias_method orig, m
-      define_method(m) { |f| send(orig, f) || (f.is_a?(String) && !PortalCompat.ci_path(f).nil? && send(orig, PortalCompat.ci_path(f))) }
+      define_method(m) do |f|
+        next true if send(orig, f)
+        alt = f.is_a?(String) ? PortalCompat.ci_path(f) : nil
+        !alt.nil? && alt != f && send(orig, alt)
+      end
     end
   end
 end

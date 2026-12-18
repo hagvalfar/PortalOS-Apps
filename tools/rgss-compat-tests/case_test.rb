@@ -24,6 +24,12 @@ check.("File.exist? mixed case", File.exist?("graphics/WINDOWSKINS/FrlgTextSkin.
 check.("File.directory? lower-case", File.directory?("graphics/windowskins"))
 check.("File.open read, lower-case", (File.open("Graphics/windowskins/frlgtextskin.png", "rb") { |f| f.read } rescue nil) == "PNG")
 check.("missing file stays missing", !File.exist?("Graphics/windowskins/nothere.png") && ((load_data("Graphics/nothere") rescue :enoent) == :enoent))
+check.("file added later is found (folder read again)", !File.exist?("Graphics/windowskins/later.png") &&
+  (sleep(0.01); File.binwrite("Graphics/Windowskins/Later.png", "L"); File.exist?("graphics/windowskins/later.png")))
+reads = 0
+Dir.singleton_class.class_eval { alias_method :t_children, :children; define_method(:children) { |d, *a| reads += 1; t_children(d, *a) } }
+20.times { File.exist?("Graphics/windowskins/missing#{rand(9)}.png") }
+check.("misses do not read the folder again", reads == 0)
 File.open("Graphics/windowskins/new.txt", "wb") { |f| f.write("x") } rescue nil
 check.("write mode is not redirected", !File.portal_test_exist?("Graphics/Windowskins/new.txt"))
 puts(ok ? "case: all OK" : "case: FAIL")
