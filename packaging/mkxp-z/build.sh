@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Packages standalone mkxp-z (aarch64, GLES2, <= GLIBC_2.28) for PortalOS
 # (Trimui Smart Pro TG5040 and Smart Pro S TG5050).
-ID=mkxp-z VERSION=2.4.2.19
+ID=mkxp-z VERSION=2.4.2.20
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "mkxp-z: aarch64 only" >&2; exit 0; }
 
