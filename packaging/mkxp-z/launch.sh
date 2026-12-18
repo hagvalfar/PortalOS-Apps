@@ -65,6 +65,29 @@ pick_video_driver() {
   done
 }
 
+# RPG Maker games are plain Ruby (no JIT on aarch64 with Ruby 3.1): they run
+# as fast as the CPU clock. While a game runs, CPU and GPU/DRAM devfreq use
+# the performance governor; the governors found before are put back after.
+BOOST_SAVE=/tmp/mkxp-z-governors
+boost_on() {
+  : >"${BOOST_SAVE}"
+  for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor /sys/class/devfreq/*/governor; do
+    [ -w "$g" ] || continue
+    old="$(cat "$g" 2>/dev/null)"
+    [ -n "${old}" ] && [ "${old}" != performance ] || continue
+    echo performance >"$g" 2>/dev/null && printf '%s %s\n' "$g" "${old}" >>"${BOOST_SAVE}"
+  done
+  c=/sys/devices/system/cpu/cpu0/cpufreq
+  echo "mkxp-z: boost cpu0 $(cat $c/scaling_governor 2>/dev/null) $(cat $c/scaling_cur_freq 2>/dev/null)/$(cat $c/cpuinfo_max_freq 2>/dev/null) kHz;$(for d in /sys/class/devfreq/*; do [ -f "$d/cur_freq" ] && printf ' %s %s %s' "${d##*/}" "$(cat "$d/governor" 2>/dev/null)" "$(cat "$d/cur_freq" 2>/dev/null)"; done)" >&2
+}
+boost_off() {
+  [ -f "${BOOST_SAVE}" ] || return 0
+  while read -r g old; do
+    [ -n "$g" ] && echo "${old}" >"$g" 2>/dev/null
+  done <"${BOOST_SAVE}"
+  rm -f "${BOOST_SAVE}"
+}
+
 # Games packed by RPG Maker XP's "compress game data" option are one .exe:
 # a self-extracting CAB (LZX) with Game.ini, Game.rgssad, Audio, ... inside
 # (Ao Oni). Unpacked once into the game folder with 7-Zip (bin/7zzs).
@@ -157,10 +180,11 @@ run_game() {
   exe="$(exec_name "${game_dir}")"
   [ -n "${exe}" ] && echo "mkxp-z: execName ${exe}" >&2
   OUT_LOG="/tmp/mkxp-z-out.log"
+  boost_on
   # Ended from outside (quit hotkey, power off): keep mkxp-z's output in the log.
-  trap 'rm -f /tmp/stay_awake; cat "${OUT_LOG}" >&2 2>/dev/null; echo "mkxp-z: stopped from outside" >&2; exit 143' TERM INT HUP
+  trap 'boost_off; rm -f /tmp/stay_awake; cat "${OUT_LOG}" >&2 2>/dev/null; echo "mkxp-z: stopped from outside" >&2; exit 143' TERM INT HUP
   if [ -f "${game_dir}/mkxp.json" ]; then
-    cd "${game_dir}" || exit 1
+    cd "${game_dir}" || { boost_off; exit 1; }
     "${BIN}" >"${OUT_LOG}" 2>&1
     rc=$?
   else
@@ -178,13 +202,16 @@ run_game() {
       [ -f "${APP_DIR}/preload/${f}" ] && pre="${pre}${pre:+, }\"${APP_DIR}/preload/${f}\""
     done
     [ -n "${pre}" ] && extra="${extra}\n    \"preloadScript\": [${pre}],"
+    # FPS once a second into the log, only while this marker file exists.
+    [ -f "${SD}/PortalOS/appdata/mkxp-z/printfps" ] && extra="${extra}\n    \"printFPS\": true,"
     sed "s|^{|{\n    \"gameFolder\": \"${escaped_dir}\",${extra}|" "${APP_DIR}/mkxp.json" >"${RUN_DIR}/mkxp.json"
-    cd "${RUN_DIR}" || exit 1
+    cd "${RUN_DIR}" || { boost_off; exit 1; }
     "${BIN}" >"${OUT_LOG}" 2>&1
     rc=$?
     cd / && rm -rf "${RUN_DIR}"
   fi
 
+  boost_off
   rm -f /tmp/stay_awake
   cat "${OUT_LOG}" >&2
   echo "mkxp-z exited with ${rc} (${game_dir})" >&2
