@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-ID=flycast VERSION=2.7.0
+ID=flycast VERSION=2.7.0.1
 source "$(dirname "$0")/../common.sh"
 [[ "${ARCH}" == "aarch64" ]] || { echo "flycast: aarch64 only" >&2; exit 0; }
 

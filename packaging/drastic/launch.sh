@@ -2,7 +2,7 @@
 # Optimized DraStic (Nintendo DS) launcher for PortalOS (TG5050, TG5040, TG3040).
 # Uses the stock DraStic binary already present in /Emus/NDS/drastic(.original),
 # applies A133P/A523 performance tweaks (Threaded 3D, Auto-Frameskip, performance
-# CPU governor), and registers all /Roms/NDS/*.nds games directly in /Data/ports/.
+# CPU governor), and registers all /Roms/NDS games (also in sub folders) in /Data/ports/.
 
 APP_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 SD="${PORTAL_SDCARD:-/mnt/SDCARD}"
@@ -93,12 +93,30 @@ run_nds() {
   exit "${rc}"
 }
 
+# Lists the ROMs in ROMS_DIR and up to 3 sub folder levels below it
+# (Roms/NDS/Pokemon/x.nds), one per line, sorted. Hidden and cover folders
+# (Imgs, media, images, boxart, covers) are skipped.
+list_roms() {
+  if command -v find >/dev/null 2>&1; then
+    find "${ROMS_DIR}" -maxdepth 4 -type f 2>/dev/null
+  else
+    for f in "${ROMS_DIR}"/*; do [ -f "$f" ] && printf '%s\n' "$f"; done
+  fi | while IFS= read -r f; do
+    case "/${f#"${ROMS_DIR}"/}" in
+      */.*|*/[Ii]mgs/*|*/[Mm]edia/*|*/[Ii]mages/*|*/[Bb]oxart/*|*/[Cc]overs/*) continue ;;
+    esac
+    case "$(printf '%s' "${f##*.}" | tr '[:upper:]' '[:lower:]')" in
+      nds|zip|7z) printf '%s\n' "$f" ;;
+    esac
+  done | sort
+}
+
 # Direct ROM launch (from /Data/ports/<Game>.sh)
 if [ -n "${1:-}" ] && [ -f "$1" ]; then
   run_nds "$1"
 fi
 
-# App-tab launch: apply tweaks, scan /Roms/NDS/, register stubs in /Data/ports/
+# App-tab launch: apply tweaks, scan /Roms/NDS/ (with sub folders), register stubs in /Data/ports/
 mkdir -p "${ROMS_DIR}" "${PORTS_DIR}"
 apply_tweaks
 
@@ -111,7 +129,7 @@ done
 
 count=0
 first_rom=""
-for f in "${ROMS_DIR}"/*.nds "${ROMS_DIR}"/*.NDS "${ROMS_DIR}"/*.zip "${ROMS_DIR}"/*.7z; do
+while IFS= read -r f; do
   [ -f "$f" ] || continue
   count=$((count + 1))
   [ -z "${first_rom}" ] && first_rom="$f"
@@ -124,7 +142,9 @@ for f in "${ROMS_DIR}"/*.nds "${ROMS_DIR}"/*.NDS "${ROMS_DIR}"/*.zip "${ROMS_DIR
 exec "${APP_DIR}/launch.sh" "${f}"
 EOF
   chmod +x "${stub}" 2>/dev/null || true
-done
+done <<ROMS
+$(list_roms)
+ROMS
 
 if [ "${count}" -eq 0 ]; then
   if [ "${PORTAL_LANG:-en}" = de ]; then

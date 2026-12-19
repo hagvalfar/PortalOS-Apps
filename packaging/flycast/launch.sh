@@ -1,7 +1,7 @@
 #!/bin/sh
 # High-performance Flycast Standalone v2.7 launcher for PortalOS (TG5050, TG5040, TG3040).
 # Applies CPU performance governor + GPU/DRAM devfreq boost + tuned A133P/A523 emu.cfg
-# and registers all /Roms/DC/*.{chd,cdi,gdi,cue,zip} games directly in /Data/ports/.
+# and registers all /Roms/DC games (.chd/.cdi/.gdi/.cue/.zip, also in sub folders) in /Data/ports/.
 
 APP_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 SD="${PORTAL_SDCARD:-/mnt/SDCARD}"
@@ -73,12 +73,30 @@ run_dc() {
   exit "${rc}"
 }
 
+# Lists the ROMs in ROMS_DIR and up to 3 sub folder levels below it
+# (Roms/DC/Shenmue/disc.gdi), one per line, sorted. Hidden and cover folders
+# (Imgs, media, images, boxart, covers) are skipped.
+list_roms() {
+  if command -v find >/dev/null 2>&1; then
+    find "${ROMS_DIR}" -maxdepth 4 -type f 2>/dev/null
+  else
+    for f in "${ROMS_DIR}"/*; do [ -f "$f" ] && printf '%s\n' "$f"; done
+  fi | while IFS= read -r f; do
+    case "/${f#"${ROMS_DIR}"/}" in
+      */.*|*/[Ii]mgs/*|*/[Mm]edia/*|*/[Ii]mages/*|*/[Bb]oxart/*|*/[Cc]overs/*) continue ;;
+    esac
+    case "$(printf '%s' "${f##*.}" | tr '[:upper:]' '[:lower:]')" in
+      chd|cdi|gdi|cue|zip) printf '%s\n' "$f" ;;
+    esac
+  done | sort
+}
+
 # Direct ROM launch (from /Data/ports/<Game>.sh)
 if [ -n "${1:-}" ] && [ -f "$1" ]; then
   run_dc "$1"
 fi
 
-# App-tab launch: prepare config, scan /Roms/DC/, register stubs in /Data/ports/
+# App-tab launch: prepare config, scan /Roms/DC/ (with sub folders), register stubs in /Data/ports/
 prepare_cfg
 for stub in "${PORTS_DIR}"/*.sh; do
   [ -f "${stub}" ] || continue
@@ -89,7 +107,7 @@ done
 
 count=0
 first_rom=""
-for f in "${ROMS_DIR}"/*.chd "${ROMS_DIR}"/*.CHD "${ROMS_DIR}"/*.cdi "${ROMS_DIR}"/*.CDI "${ROMS_DIR}"/*.gdi "${ROMS_DIR}"/*.GDI "${ROMS_DIR}"/*.cue "${ROMS_DIR}"/*.zip; do
+while IFS= read -r f; do
   [ -f "$f" ] || continue
   count=$((count + 1))
   [ -z "${first_rom}" ] && first_rom="$f"
@@ -102,7 +120,9 @@ for f in "${ROMS_DIR}"/*.chd "${ROMS_DIR}"/*.CHD "${ROMS_DIR}"/*.cdi "${ROMS_DIR
 exec "${APP_DIR}/launch.sh" "${f}"
 EOF
   chmod +x "${stub}" 2>/dev/null || true
-done
+done <<ROMS
+$(list_roms)
+ROMS
 
 if [ "${count}" -eq 0 ]; then
   if [ "${PORTAL_LANG:-en}" = de ]; then

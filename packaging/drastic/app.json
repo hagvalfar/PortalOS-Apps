@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "id": "drastic",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "app",
   "name": {
     "en": "DraStic (NDS Optimized)",
